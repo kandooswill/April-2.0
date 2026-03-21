@@ -9,8 +9,6 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
     storageKey: 'business-hub-auth',
     autoRefreshToken: true,
     detectSessionInUrl: false,
-    lock: {
-      enabled: false,
-    },
+    flowType: 'implicit',
   },
 });

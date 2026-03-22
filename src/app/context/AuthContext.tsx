@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useRef, type ReactNode } from "react";
 import { supabase } from "@/lib/supabaseClient";
 import type { User, Session } from "@supabase/supabase-js";
 
@@ -26,9 +26,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  // loading is ONLY for the initial auth check — never set to true again after first resolve
   const [loading, setLoading] = useState(true);
+  const initialCheckDone = useRef(false);
+  const profileCache = useRef<string | null>(null); // track which userId we already fetched for
 
-  const fetchProfile = async (userId: string) => {
+  const fetchProfile = async (userId: string, forceRefresh = false) => {
+    // Skip if we already fetched for this user (unless forced)
+    if (!forceRefresh && profileCache.current === userId) return;
+    profileCache.current = userId;
+
     try {
       const { data, error } = await supabase
         .from("profiles")
@@ -40,20 +47,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setProfile(data as Profile);
       }
     } catch {
-      // Profile table may not exist yet — silently continue
+      // Profile table may not exist yet
     }
   };
 
   const refreshProfile = async () => {
     if (user) {
-      await fetchProfile(user.id);
+      await fetchProfile(user.id, true);
     }
   };
 
   useEffect(() => {
     let mounted = true;
 
-    // Get initial session with timeout safety
     const initAuth = async () => {
       try {
         const { data: { session } } = await supabase.auth.getSession();
@@ -66,24 +72,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         console.error("Auth init error:", err);
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          initialCheckDone.current = true;
+          setLoading(false);
+        }
       }
     };
 
     initAuth();
 
-    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      async (event, session) => {
         if (!mounted) return;
+
+        // Silently update session/user — do NOT touch loading state
         setSession(session);
         setUser(session?.user ?? null);
-        if (session?.user) {
+
+        if (event === "SIGNED_IN" && session?.user) {
+          // Only fetch profile on actual sign-in, not token refresh
           await fetchProfile(session.user.id);
-        } else {
+        } else if (event === "SIGNED_OUT") {
           setProfile(null);
+          profileCache.current = null;
         }
-        setLoading(false);
+
+        // If initial check hasn't completed yet, mark it done
+        if (!initialCheckDone.current) {
+          initialCheckDone.current = true;
+          setLoading(false);
+        }
       }
     );
 
@@ -112,6 +130,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signOut = async () => {
     await supabase.auth.signOut();
     setProfile(null);
+    profileCache.current = null;
   };
 
   return (

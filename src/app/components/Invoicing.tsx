@@ -26,6 +26,7 @@ interface SavedInvoice {
   client_name: string;
   client_phone: string;
   subtotal: number;
+  discount: number;
   gst: number;
   total: number;
   remarks: string;
@@ -38,6 +39,8 @@ export function Invoicing() {
   const [clientName, setClientName] = useState("");
   const [clientPhone, setClientPhone] = useState("");
   const [remarks, setRemarks] = useState("");
+  const [discountValue, setDiscountValue] = useState("");
+  const [discountType, setDiscountType] = useState<"percent" | "flat">("percent");
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [currentItem, setCurrentItem] = useState({ name: "", quantity: "", rate: "" });
   const [showInvoice, setShowInvoice] = useState(false);
@@ -99,8 +102,13 @@ export function Invoicing() {
   };
 
   const subtotal = items.reduce((sum, item) => sum + item.quantity * item.rate, 0);
-  const gst = subtotal * 0.18;
-  const total = subtotal + gst;
+  const discountNum = parseFloat(discountValue) || 0;
+  const discountAmount = discountType === "percent"
+    ? subtotal * (Math.min(discountNum, 100) / 100)
+    : Math.min(discountNum, subtotal);
+  const afterDiscount = subtotal - discountAmount;
+  const gst = afterDiscount * 0.18;
+  const total = afterDiscount + gst;
 
   const generateInvoice = async () => {
     if (!clientName) {
@@ -128,6 +136,7 @@ export function Invoicing() {
           client_name: clientName,
           client_phone: clientPhone,
           remarks: remarks || null,
+          discount: discountAmount,
           subtotal,
           gst,
           total,
@@ -228,6 +237,8 @@ export function Invoicing() {
     setClientName("");
     setClientPhone("");
     setRemarks("");
+    setDiscountValue("");
+    setDiscountType("percent");
     setItems([]);
     setCurrentItem({ name: "", quantity: "", rate: "" });
   };
@@ -453,11 +464,59 @@ export function Invoicing() {
                   <CardTitle className="text-sm font-bold">Summary</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
+                  {/* Discount input */}
+                  <div>
+                    <Label className="text-xs uppercase tracking-wider text-gray-500">Discount</Label>
+                    <div className="flex gap-2 mt-1.5">
+                      <Input
+                        type="number"
+                        value={discountValue}
+                        onChange={(e) => setDiscountValue(e.target.value)}
+                        placeholder="0"
+                        className="flex-1 h-10 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] text-sm"
+                      />
+                      <div className="flex bg-gray-100/80 dark:bg-white/[0.04] rounded-xl p-0.5">
+                        <button
+                          onClick={() => setDiscountType("percent")}
+                          className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                            discountType === "percent"
+                              ? "bg-white dark:bg-white/[0.1] text-gray-900 dark:text-white shadow-sm"
+                              : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                          }`}
+                        >
+                          %
+                        </button>
+                        <button
+                          onClick={() => setDiscountType("flat")}
+                          className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                            discountType === "flat"
+                              ? "bg-white dark:bg-white/[0.1] text-gray-900 dark:text-white shadow-sm"
+                              : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                          }`}
+                        >
+                          ₹
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <Separator className="opacity-20" />
+
                   <div className="space-y-2.5">
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500 dark:text-gray-400">Subtotal</span>
                       <span className="font-medium text-gray-900 dark:text-white">₹{subtotal.toLocaleString("en-IN")}</span>
                     </div>
+                    {discountAmount > 0 && (
+                      <div className="flex justify-between text-sm">
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          Discount{discountType === "percent" ? ` (${discountNum}%)` : ""}
+                        </span>
+                        <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                          −₹{discountAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-sm">
                       <span className="text-gray-500 dark:text-gray-400">GST (18%)</span>
                       <span className="font-medium text-gray-900 dark:text-white">₹{gst.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
@@ -590,6 +649,14 @@ export function Invoicing() {
                         ₹{Number(generatedInvoice.subtotal).toLocaleString("en-IN")}
                       </span>
                     </div>
+                    {Number(generatedInvoice.discount) > 0 && (
+                      <div className="flex justify-between text-[14px]">
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">Discount</span>
+                        <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                          −₹{Number(generatedInvoice.discount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                        </span>
+                      </div>
+                    )}
                     <div className="flex justify-between text-[14px]">
                       <span className="font-semibold text-gray-500 dark:text-gray-400">GST (18%)</span>
                       <span className="font-semibold text-gray-900 dark:text-white">

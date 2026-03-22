@@ -27,6 +27,7 @@ interface SavedInvoice {
   subtotal: number;
   gst: number;
   total: number;
+  remarks: string;
   created_at: string;
 }
 
@@ -35,6 +36,7 @@ export function Invoicing() {
   const [view, setView] = useState<"create" | "history">("create");
   const [clientName, setClientName] = useState("");
   const [clientPhone, setClientPhone] = useState("");
+  const [remarks, setRemarks] = useState("");
   const [items, setItems] = useState<InvoiceItem[]>([]);
   const [currentItem, setCurrentItem] = useState({ name: "", quantity: "", rate: "" });
   const [showInvoice, setShowInvoice] = useState(false);
@@ -121,6 +123,7 @@ export function Invoicing() {
           invoice_number: invoiceNumber,
           client_name: clientName,
           client_phone: clientPhone,
+          remarks: remarks || null,
           subtotal,
           gst,
           total,
@@ -147,7 +150,6 @@ export function Invoicing() {
 
       // Deduct stock from inventory for each invoiced item
       for (const item of items) {
-        // Find matching inventory item by name (case-insensitive)
         const { data: matchingItems } = await supabase
           .from("inventory")
           .select("id, stock")
@@ -169,7 +171,6 @@ export function Invoicing() {
       setShowInvoice(true);
       toast.success("Invoice saved & stock updated!");
 
-      // Refresh history
       fetchPastInvoices();
     } catch (err: any) {
       toast.error(err.message || "Failed to generate invoice");
@@ -193,9 +194,7 @@ export function Invoicing() {
         toast.success("Share cancelled");
       }
     } else {
-      const upiStr = profile?.upi_vpa
-        ? `\nUPI: ${profile.upi_vpa}`
-        : "";
+      const upiStr = profile?.upi_vpa ? `\nUPI: ${profile.upi_vpa}` : "";
       navigator.clipboard.writeText(
         `Invoice ${generatedInvoice?.invoice_number}\nTotal: ₹${generatedInvoice?.total.toLocaleString("en-IN")}${upiStr}`
       );
@@ -211,7 +210,7 @@ export function Invoicing() {
 
     if (data) {
       setGeneratedInvoice(invoice);
-      setGeneratedItems(data.map((d) => ({
+      setGeneratedItems(data.map((d: any) => ({
         id: d.id,
         name: d.name,
         quantity: d.quantity,
@@ -224,16 +223,21 @@ export function Invoicing() {
   const resetForm = () => {
     setClientName("");
     setClientPhone("");
+    setRemarks("");
     setItems([]);
     setCurrentItem({ name: "", quantity: "", rate: "" });
   };
 
-  // UPI string
   const upiVpa = profile?.upi_vpa || "";
   const businessLabel = profile?.business_name || "Business";
   const upiString = generatedInvoice && upiVpa
     ? `upi://pay?pa=${encodeURIComponent(upiVpa)}&pn=${encodeURIComponent(businessLabel)}&am=${generatedInvoice.total}&cu=INR&tn=Invoice ${generatedInvoice.invoice_number}`
     : "";
+
+  const formatDate = (dateStr: string) => {
+    const d = new Date(dateStr);
+    return d.toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+  };
 
   return (
     <div className="p-6 md:p-8">
@@ -265,7 +269,6 @@ export function Invoicing() {
         </div>
 
         {view === "history" ? (
-          /* Invoice History */
           <div className="space-y-3">
             {loadingHistory ? (
               [...Array(3)].map((_, i) => (
@@ -348,7 +351,6 @@ export function Invoicing() {
                   <CardTitle className="text-sm font-bold">Items</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-4">
-                  {/* Quick-add from inventory */}
                   {inventoryItems.length > 0 && (
                     <div className="flex flex-wrap gap-2 mb-2">
                       {inventoryItems.slice(0, 8).map((inv) => (
@@ -393,7 +395,6 @@ export function Invoicing() {
                     </Button>
                   </div>
 
-                  {/* Items list */}
                   <AnimatePresence>
                     {items.map((item) => (
                       <motion.div
@@ -420,6 +421,22 @@ export function Invoicing() {
                       </motion.div>
                     ))}
                   </AnimatePresence>
+                </CardContent>
+              </Card>
+
+              {/* Remarks */}
+              <Card className="glass-card air-shadow border-0 rounded-2xl">
+                <CardHeader className="pb-3">
+                  <CardTitle className="text-sm font-bold">Remarks <span className="text-gray-400 font-normal">(optional)</span></CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <textarea
+                    value={remarks}
+                    onChange={(e) => setRemarks(e.target.value)}
+                    placeholder="Payment terms, thank you note, or any additional notes..."
+                    rows={3}
+                    className="w-full px-4 py-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all"
+                  />
                 </CardContent>
               </Card>
             </div>
@@ -470,132 +487,211 @@ export function Invoicing() {
         )}
       </motion.div>
 
-      {/* Generated Invoice Modal */}
+      {/* ─── INVOICE TEMPLATE MODAL ─────────────────────────────────── */}
       <Dialog open={showInvoice} onOpenChange={setShowInvoice}>
-        <DialogContent className="max-w-xl max-h-[90vh] overflow-y-auto rounded-2xl border-0 glass-card air-shadow print:shadow-none print:border print:max-w-full">
-          <DialogHeader>
-            <DialogTitle className="text-lg font-bold">Invoice</DialogTitle>
-            <DialogDescription className="sr-only">Generated invoice details</DialogDescription>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 rounded-2xl border-0 shadow-[0_32px_80px_-12px_rgba(0,0,0,0.15)] dark:shadow-[0_32px_80px_-12px_rgba(0,0,0,0.6)] print:shadow-none print:max-w-full print:rounded-none">
+          <DialogHeader className="sr-only">
+            <DialogTitle>Invoice</DialogTitle>
+            <DialogDescription>Generated invoice details</DialogDescription>
           </DialogHeader>
 
           {generatedInvoice && (
-            <div className="space-y-5 mt-2">
-              {/* Header */}
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="text-center pb-4 border-b border-gray-200/40 dark:border-white/[0.06]"
-              >
-                <h2 className="text-xl font-bold text-gray-900 dark:text-white tracking-tight">
-                  {profile?.business_name || "Business Hub"}
-                </h2>
-                {profile?.gst_number && (
-                  <p className="text-[11px] text-gray-400 mt-1">GSTIN: {profile.gst_number}</p>
-                )}
-                <div className="flex justify-center gap-6 mt-3 text-[11px] text-gray-500 dark:text-gray-400">
-                  <span>{generatedInvoice.invoice_number}</span>
-                  <span>{new Date(generatedInvoice.created_at).toLocaleDateString("en-IN")}</span>
+            <div className="bg-[#FAFAF8] dark:bg-[#0a0a0a] print:bg-white">
+              {/* ── Invoice Body ── */}
+              <div className="px-10 pt-10 pb-8 print:px-12 print:pt-12">
+
+                {/* Header: Title + Date/Number */}
+                <div className="flex justify-between items-start mb-10">
+                  <h1 className="text-[42px] font-black text-gray-900 dark:text-white tracking-tight leading-none">
+                    Invoice
+                  </h1>
+                  <div className="text-right">
+                    <p className="text-sm text-gray-600 dark:text-gray-300">
+                      {formatDate(generatedInvoice.created_at)}
+                    </p>
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                      {generatedInvoice.invoice_number}
+                    </p>
+                  </div>
                 </div>
-              </motion.div>
 
-              {/* Client */}
-              <div className="px-1">
-                <p className="text-[10px] uppercase tracking-widest text-gray-400 mb-1">Bill To</p>
-                <p className="text-sm font-bold text-gray-900 dark:text-white">{generatedInvoice.client_name}</p>
-                {generatedInvoice.client_phone && (
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400">{generatedInvoice.client_phone}</p>
-                )}
-              </div>
+                {/* Divider */}
+                <div className="w-full h-px bg-gray-200 dark:bg-white/[0.08] mb-8" />
 
-              {/* Items table */}
-              <div className="rounded-xl overflow-hidden border border-gray-200/40 dark:border-white/[0.06]">
-                <table className="w-full">
+                {/* Billed To */}
+                <div className="mb-12">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-2">
+                    Billed to:
+                  </p>
+                  <p className="text-[15px] font-semibold text-gray-900 dark:text-white">
+                    {generatedInvoice.client_name}
+                  </p>
+                  {generatedInvoice.client_phone && (
+                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
+                      {generatedInvoice.client_phone}
+                    </p>
+                  )}
+                </div>
+
+                {/* Items Table */}
+                <table className="w-full mb-8">
                   <thead>
-                    <tr className="bg-gray-50/80 dark:bg-white/[0.02]">
-                      <th className="px-4 py-2.5 text-left text-[10px] uppercase tracking-wider font-medium text-gray-500">Item</th>
-                      <th className="px-3 py-2.5 text-center text-[10px] uppercase tracking-wider font-medium text-gray-500">Qty</th>
-                      <th className="px-3 py-2.5 text-right text-[10px] uppercase tracking-wider font-medium text-gray-500">Rate</th>
-                      <th className="px-4 py-2.5 text-right text-[10px] uppercase tracking-wider font-medium text-gray-500">Amount</th>
+                    <tr className="border-b border-gray-200 dark:border-white/[0.08]">
+                      <th className="text-left pb-3 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                        Description
+                      </th>
+                      <th className="text-right pb-3 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                        Rate
+                      </th>
+                      <th className="text-right pb-3 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 w-20">
+                        Qty
+                      </th>
+                      <th className="text-right pb-3 text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                        Amount
+                      </th>
                     </tr>
                   </thead>
                   <tbody>
-                    {generatedItems.map((item, i) => (
-                      <tr key={item.id} className="border-t border-gray-100/60 dark:border-white/[0.03]">
-                        <td className="px-4 py-2.5 text-sm text-gray-900 dark:text-white">{item.name}</td>
-                        <td className="px-3 py-2.5 text-sm text-center text-gray-700 dark:text-gray-300">{item.quantity}</td>
-                        <td className="px-3 py-2.5 text-sm text-right text-gray-700 dark:text-gray-300">₹{item.rate}</td>
-                        <td className="px-4 py-2.5 text-sm text-right font-medium text-gray-900 dark:text-white">
+                    {generatedItems.map((item) => (
+                      <tr key={item.id} className="border-b border-gray-100 dark:border-white/[0.04]">
+                        <td className="py-4 text-[14px] text-gray-900 dark:text-white">
+                          {item.name}
+                        </td>
+                        <td className="py-4 text-[14px] text-right text-gray-600 dark:text-gray-300">
+                          ₹{item.rate.toLocaleString("en-IN")}
+                        </td>
+                        <td className="py-4 text-[14px] text-right text-gray-600 dark:text-gray-300">
+                          {item.quantity}
+                        </td>
+                        <td className="py-4 text-[14px] text-right font-semibold text-gray-900 dark:text-white">
                           ₹{(item.quantity * item.rate).toLocaleString("en-IN")}
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
 
-              {/* Totals */}
-              <div className="space-y-2 px-1">
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500">Subtotal</span>
-                  <span className="font-medium text-gray-900 dark:text-white">₹{Number(generatedInvoice.subtotal).toLocaleString("en-IN")}</span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-500">GST (18%)</span>
-                  <span className="font-medium text-gray-900 dark:text-white">₹{Number(generatedInvoice.gst).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span>
-                </div>
-                <Separator className="opacity-20 my-2" />
-                <div className="flex justify-between">
-                  <span className="text-base font-bold text-gray-900 dark:text-white">Total</span>
-                  <span className="text-lg font-bold bg-gradient-to-r from-blue-600 to-blue-700 bg-clip-text text-transparent">
-                    ₹{Number(generatedInvoice.total).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
-                  </span>
-                </div>
-              </div>
-
-              {/* UPI QR Code */}
-              {upiVpa && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ type: "spring", stiffness: 200, damping: 15, delay: 0.2 }}
-                  className="rounded-2xl p-6 bg-gradient-to-br from-blue-50 to-blue-100/50 dark:from-blue-500/[0.06] dark:to-blue-500/[0.02] border border-blue-200/30 dark:border-blue-500/10"
-                >
-                  <div className="flex items-center justify-center gap-2 mb-4">
-                    <QrCode className="w-4 h-4 text-blue-600 dark:text-blue-400" />
-                    <h3 className="text-sm font-bold text-gray-900 dark:text-white">Pay with UPI</h3>
+                {/* Totals — right-aligned like the reference */}
+                <div className="flex justify-end mb-10">
+                  <div className="w-64 space-y-3">
+                    <div className="flex justify-between text-[14px]">
+                      <span className="font-semibold text-gray-500 dark:text-gray-400">Subtotal</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">
+                        ₹{Number(generatedInvoice.subtotal).toLocaleString("en-IN")}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-[14px]">
+                      <span className="font-semibold text-gray-500 dark:text-gray-400">GST (18%)</span>
+                      <span className="font-semibold text-gray-900 dark:text-white">
+                        ₹{Number(generatedInvoice.gst).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
+                    <div className="w-full h-px bg-gray-200 dark:bg-white/[0.08]" />
+                    <div className="flex justify-between text-[16px]">
+                      <span className="font-bold text-gray-900 dark:text-white">Total</span>
+                      <span className="font-bold text-gray-900 dark:text-white">
+                        ₹{Number(generatedInvoice.total).toLocaleString("en-IN", { maximumFractionDigits: 2 })}
+                      </span>
+                    </div>
                   </div>
+                </div>
+
+                {/* Remarks */}
+                {generatedInvoice.remarks && (
+                  <div className="mb-10 p-4 rounded-xl bg-gray-100/60 dark:bg-white/[0.03] border border-gray-200/40 dark:border-white/[0.04]">
+                    <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-1.5">
+                      Remarks
+                    </p>
+                    <p className="text-[13px] text-gray-700 dark:text-gray-300 leading-relaxed whitespace-pre-wrap">
+                      {generatedInvoice.remarks}
+                    </p>
+                  </div>
+                )}
+
+                {/* UPI QR Code */}
+                {upiVpa && (
                   <motion.div
-                    className="flex justify-center mb-4"
-                    initial={{ scale: 0.8 }}
-                    animate={{ scale: 1 }}
-                    transition={{ type: "spring", stiffness: 200, delay: 0.3 }}
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.2, type: "spring", stiffness: 150 }}
+                    className="mb-8 p-6 rounded-2xl bg-white dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] shadow-[0_2px_12px_-4px_rgba(0,0,0,0.05)]"
                   >
-                    <div className="bg-white p-4 rounded-2xl shadow-[0_4px_20px_-4px_rgba(59,130,246,0.15)]">
-                      <QRCodeSVG value={upiString} size={180} level="H" />
+                    <div className="flex items-center gap-2 mb-4">
+                      <QrCode className="w-4 h-4 text-gray-500" />
+                      <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">
+                        Pay with UPI
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-8">
+                      <div className="bg-white p-3 rounded-xl border border-gray-100 dark:border-white/[0.06]">
+                        <QRCodeSVG value={upiString} size={120} level="H" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm text-gray-700 dark:text-gray-300 mb-1">
+                          Scan with any UPI app
+                        </p>
+                        <p className="text-[11px] text-gray-400 dark:text-gray-500">
+                          Google Pay • PhonePe • Paytm
+                        </p>
+                        <div className="mt-3 px-3 py-1.5 bg-gray-50 dark:bg-white/[0.03] rounded-lg inline-block">
+                          <p className="text-[11px] font-mono text-gray-600 dark:text-gray-400">
+                            {upiVpa}
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   </motion.div>
-                  <p className="text-[11px] text-center text-gray-500 dark:text-gray-400">
-                    Scan with Google Pay, PhonePe, Paytm, or any UPI app
-                  </p>
-                  <p className="text-[10px] text-center text-gray-400 dark:text-gray-500 mt-1">
-                    UPI: {upiVpa}
-                  </p>
-                </motion.div>
-              )}
+                )}
 
-              {!upiVpa && (
-                <div className="rounded-2xl p-4 bg-amber-50/60 dark:bg-amber-500/[0.06] border border-amber-200/30 dark:border-amber-500/10 text-center">
-                  <p className="text-xs text-amber-700 dark:text-amber-400">
-                    Set your UPI VPA in Settings to enable QR code payments
-                  </p>
+                {!upiVpa && (
+                  <div className="mb-8 rounded-xl p-3 bg-amber-50/60 dark:bg-amber-500/[0.06] border border-amber-200/30 dark:border-amber-500/10 text-center">
+                    <p className="text-xs text-amber-700 dark:text-amber-400">
+                      Set your UPI VPA in Settings to enable QR code payments
+                    </p>
+                  </div>
+                )}
+
+                {/* Divider */}
+                <div className="w-full h-px bg-gray-200 dark:bg-white/[0.08] mb-8" />
+
+                {/* Footer: Payment Info + Business Info */}
+                <div className="grid grid-cols-2 gap-8">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-2">
+                      Payment Information
+                    </p>
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white">
+                      {profile?.business_name || "Business Hub"}
+                    </p>
+                    {upiVpa && (
+                      <p className="text-[13px] text-gray-500 dark:text-gray-400 mt-0.5">
+                        UPI: {upiVpa}
+                      </p>
+                    )}
+                    {profile?.gst_number && (
+                      <p className="text-[13px] text-gray-500 dark:text-gray-400 mt-0.5">
+                        GSTIN: {profile.gst_number}
+                      </p>
+                    )}
+                  </div>
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-2">
+                      {generatedInvoice.client_name}
+                    </p>
+                    {generatedInvoice.client_phone && (
+                      <p className="text-[13px] text-gray-500 dark:text-gray-400">
+                        {generatedInvoice.client_phone}
+                      </p>
+                    )}
+                  </div>
                 </div>
-              )}
+              </div>
 
-              {/* Actions */}
-              <div className="flex gap-3 print:hidden">
+              {/* Action Bar */}
+              <div className="px-10 py-5 flex gap-3 border-t border-gray-200/40 dark:border-white/[0.06] bg-white/50 dark:bg-white/[0.02] print:hidden">
                 <Button
                   onClick={handleDownload}
-                  className="flex-1 h-11 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-xl font-medium shadow-[0_4px_16px_-2px_rgba(59,130,246,0.4)]"
+                  className="flex-1 h-11 bg-gray-900 dark:bg-white hover:bg-gray-800 dark:hover:bg-gray-100 text-white dark:text-gray-900 rounded-xl font-medium transition-all"
                 >
                   <Download className="w-4 h-4 mr-2" />
                   Print / PDF

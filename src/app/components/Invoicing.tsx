@@ -145,10 +145,29 @@ export function Invoicing() {
 
       if (itemsError) throw itemsError;
 
+      // Deduct stock from inventory for each invoiced item
+      for (const item of items) {
+        // Find matching inventory item by name (case-insensitive)
+        const { data: matchingItems } = await supabase
+          .from("inventory")
+          .select("id, stock")
+          .eq("user_id", user!.id)
+          .ilike("name", item.name);
+
+        if (matchingItems && matchingItems.length > 0) {
+          const invItem = matchingItems[0];
+          const newStock = Math.max(0, invItem.stock - item.quantity);
+          await supabase
+            .from("inventory")
+            .update({ stock: newStock, updated_at: new Date().toISOString() })
+            .eq("id", invItem.id);
+        }
+      }
+
       setGeneratedInvoice(invoiceData);
       setGeneratedItems(items);
       setShowInvoice(true);
-      toast.success("Invoice saved!");
+      toast.success("Invoice saved & stock updated!");
 
       // Refresh history
       fetchPastInvoices();

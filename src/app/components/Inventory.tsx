@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Search, Plus, Package, Pencil, Trash2, Loader2, X } from "lucide-react";
+import { Search, Plus, Package, Pencil, Trash2, Loader2, History, ArrowLeft, ArrowDownRight, FileText } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -21,8 +21,21 @@ interface InventoryItem {
   user_id: string;
 }
 
+interface OrderRecord {
+  id: string;
+  item_name: string;
+  quantity: number;
+  rate: number;
+  amount: number;
+  invoice_number: string;
+  transaction_id: string;
+  client_name: string;
+  date: string;
+}
+
 export function Inventory() {
   const { user } = useAuth();
+  const [view, setView] = useState<"stock" | "orders">("stock");
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
@@ -32,12 +45,20 @@ export function Inventory() {
   const [deleteItem, setDeleteItem] = useState<InventoryItem | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
+  // Order history
+  const [orders, setOrders] = useState<OrderRecord[]>([]);
+  const [loadingOrders, setLoadingOrders] = useState(false);
+  const [orderSearch, setOrderSearch] = useState("");
+
   const [form, setForm] = useState({
     name: "", sku: "", price: "", stock: "", category: "",
   });
 
   useEffect(() => {
-    if (user) fetchInventory();
+    if (user) {
+      fetchInventory();
+      fetchOrders();
+    }
   }, [user]);
 
   const fetchInventory = async () => {
@@ -56,6 +77,53 @@ export function Inventory() {
     setLoading(false);
   };
 
+  const fetchOrders = async () => {
+    setLoadingOrders(true);
+    try {
+      // Get all invoices for this user
+      const { data: invoices } = await supabase
+        .from("invoices")
+        .select("id, invoice_number, transaction_id, client_name, created_at")
+        .eq("user_id", user!.id)
+        .order("created_at", { ascending: false });
+
+      if (!invoices || invoices.length === 0) {
+        setOrders([]);
+        setLoadingOrders(false);
+        return;
+      }
+
+      // Get all invoice items
+      const { data: items } = await supabase
+        .from("invoice_items")
+        .select("*")
+        .in("invoice_id", invoices.map((i) => i.id));
+
+      if (items) {
+        const records: OrderRecord[] = items.map((item: any) => {
+          const inv = invoices.find((i) => i.id === item.invoice_id);
+          return {
+            id: item.id,
+            item_name: item.name,
+            quantity: item.quantity,
+            rate: Number(item.rate),
+            amount: Number(item.amount),
+            invoice_number: inv?.invoice_number || "",
+            transaction_id: inv?.transaction_id || "",
+            client_name: inv?.client_name || "",
+            date: inv?.created_at || "",
+          };
+        });
+        // Sort by date descending
+        records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        setOrders(records);
+      }
+    } catch {
+      // silently fail
+    }
+    setLoadingOrders(false);
+  };
+
   const handleSave = async () => {
     if (!form.name || !form.sku || !form.price || !form.stock) {
       toast.error("Please fill all required fields");
@@ -65,7 +133,6 @@ export function Inventory() {
 
     try {
       if (editItem) {
-        // Update
         const { error } = await supabase
           .from("inventory")
           .update({
@@ -81,7 +148,6 @@ export function Inventory() {
         if (error) throw error;
         toast.success("Item updated");
       } else {
-        // Insert
         const { error } = await supabase.from("inventory").insert({
           user_id: user!.id,
           name: form.name,
@@ -158,6 +224,13 @@ export function Inventory() {
     return matchesSearch && matchesFilter;
   });
 
+  const filteredOrders = orders.filter((o) =>
+    o.item_name.toLowerCase().includes(orderSearch.toLowerCase()) ||
+    o.client_name.toLowerCase().includes(orderSearch.toLowerCase()) ||
+    o.invoice_number.toLowerCase().includes(orderSearch.toLowerCase()) ||
+    (o.transaction_id && o.transaction_id.toLowerCase().includes(orderSearch.toLowerCase()))
+  );
+
   if (loading) {
     return (
       <div className="p-6 md:p-8 space-y-6">
@@ -178,152 +251,286 @@ export function Inventory() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        <div className="mb-8">
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">Inventory</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Manage your product stock</p>
-        </div>
-
-        {/* Search & Filter */}
-        <div className="flex flex-col md:flex-row gap-3 mb-6">
-          <div className="relative flex-1">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-            <Input
-              placeholder="Search products or SKU..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-10 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
-            />
-          </div>
-          <div className="flex gap-3">
-            <Select value={filterStatus} onValueChange={setFilterStatus}>
-              <SelectTrigger className="w-[160px] h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]">
-                <SelectValue placeholder="Filter" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Items</SelectItem>
-                <SelectItem value="in-stock">In Stock</SelectItem>
-                <SelectItem value="low-stock">Low Stock</SelectItem>
-                <SelectItem value="out-of-stock">Out of Stock</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
-
-        {/* Inventory Grid */}
-        {filteredInventory.length === 0 && !loading ? (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex flex-col items-center justify-center py-20"
-          >
-            <motion.div
-              className="w-16 h-16 rounded-full bg-gray-100 dark:bg-white/[0.04] flex items-center justify-center mb-4"
-              animate={{ y: [0, -6, 0] }}
-              transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
-            >
-              <Package className="w-8 h-8 text-gray-400 dark:text-gray-500" />
-            </motion.div>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {inventory.length === 0 ? "No products yet. Add your first item!" : "No items match your search."}
+        <div className="flex items-center justify-between mb-8">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
+              {view === "stock" ? "Inventory" : "Order History"}
+            </h1>
+            <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+              {view === "stock" ? "Manage your product stock" : "Track stock movements from invoices"}
             </p>
-          </motion.div>
-        ) : (
-          <motion.div
-            className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
-            initial="hidden"
-            animate="show"
-            variants={{
-              hidden: {},
-              show: { transition: { staggerChildren: 0.05 } },
-            }}
+          </div>
+          <Button
+            variant="ghost"
+            onClick={() => setView(view === "stock" ? "orders" : "stock")}
+            className="rounded-xl text-sm h-10 bg-gray-100/80 dark:bg-white/[0.04] hover:bg-gray-200/80 dark:hover:bg-white/[0.08]"
           >
-            {filteredInventory.map((item) => {
-              const status = getStockStatus(item.stock);
-              return (
-                <motion.div
-                  key={item.id}
-                  variants={{
-                    hidden: { opacity: 0, y: 20, scale: 0.96 },
-                    show: { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 150, damping: 18 } },
-                  }}
-                  layout
-                >
-                  <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden group hover:translate-y-[-2px] transition-transform duration-300">
-                    <CardContent className="p-5">
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="w-10 h-10 rounded-xl bg-blue-500/10 dark:bg-blue-400/10 flex items-center justify-center">
-                          <Package className="w-5 h-5 text-blue-600 dark:text-blue-400" />
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <div
-                            className={
-                              status === "ok" ? "glow-green" : status === "low" ? "glow-amber" : "glow-red"
-                            }
-                          />
-                          <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                            {status === "ok" ? "In Stock" : status === "low" ? "Low Stock" : "Out of Stock"}
-                          </span>
-                        </div>
-                      </div>
+            {view === "stock" ? (
+              <><History className="w-4 h-4 mr-2" /> Order History</>
+            ) : (
+              <><ArrowLeft className="w-4 h-4 mr-2" /> Stock</>
+            )}
+          </Button>
+        </div>
 
-                      <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-1 truncate">{item.name}</h3>
-                      <p className="text-[11px] text-gray-400 dark:text-gray-500 mb-4">SKU: {item.sku}</p>
+        {view === "orders" ? (
+          /* ─── ORDER HISTORY ─────────────────────── */
+          <>
+            <div className="relative mb-6">
+              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+              <Input
+                placeholder="Search by item, client, invoice, or transaction ID..."
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                className="pl-10 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
+              />
+            </div>
 
-                      <div className="grid grid-cols-3 gap-3 text-center">
-                        <div className="px-2 py-2 rounded-lg bg-gray-50/80 dark:bg-white/[0.02]">
-                          <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase">Price</p>
-                          <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5">₹{item.price.toLocaleString("en-IN")}</p>
-                        </div>
-                        <div className="px-2 py-2 rounded-lg bg-gray-50/80 dark:bg-white/[0.02]">
-                          <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase">Stock</p>
-                          <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5">{item.stock}</p>
-                        </div>
-                        <div className="px-2 py-2 rounded-lg bg-gray-50/80 dark:bg-white/[0.02]">
-                          <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase">Type</p>
-                          <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5 truncate">{item.category}</p>
-                        </div>
-                      </div>
-
-                      {/* Actions */}
-                      <div className="flex gap-2 mt-4 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => openEdit(item)}
-                          className="flex-1 h-8 text-xs rounded-lg bg-gray-100/80 dark:bg-white/[0.04] hover:bg-gray-200/80 dark:hover:bg-white/[0.08]"
-                        >
-                          <Pencil className="w-3 h-3 mr-1.5" />
-                          Edit
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeleteItem(item)}
-                          className="h-8 text-xs rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </Button>
-                      </div>
+            {loadingOrders ? (
+              [...Array(4)].map((_, i) => (
+                <div key={i} className="h-20 mb-3 bg-gray-200/40 dark:bg-white/[0.03] rounded-2xl animate-pulse" />
+              ))
+            ) : filteredOrders.length === 0 ? (
+              <div className="text-center py-16">
+                <FileText className="w-12 h-12 text-gray-300 dark:text-gray-600 mx-auto mb-4" />
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {orders.length === 0 ? "No orders yet. Generate invoices to see stock movements." : "No orders match your search."}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Summary stats */}
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
+                  <Card className="glass-card air-shadow border-0 rounded-2xl">
+                    <CardContent className="p-4 text-center">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">Total Orders</p>
+                      <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
+                        {new Set(orders.map(o => o.invoice_number)).size}
+                      </p>
                     </CardContent>
                   </Card>
+                  <Card className="glass-card air-shadow border-0 rounded-2xl">
+                    <CardContent className="p-4 text-center">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">Units Sold</p>
+                      <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
+                        {orders.reduce((sum, o) => sum + o.quantity, 0)}
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <Card className="glass-card air-shadow border-0 rounded-2xl hidden md:block">
+                    <CardContent className="p-4 text-center">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">Revenue</p>
+                      <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
+                        ₹{orders.reduce((sum, o) => sum + o.amount, 0).toLocaleString("en-IN")}
+                      </p>
+                    </CardContent>
+                  </Card>
+                </div>
+
+                {/* Order list */}
+                {filteredOrders.map((order, i) => (
+                  <motion.div
+                    key={order.id}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: Math.min(i * 0.02, 0.3) }}
+                  >
+                    <Card className="glass-card air-shadow border-0 rounded-2xl hover:translate-y-[-1px] transition-transform">
+                      <CardContent className="p-4">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-4">
+                            <div className="w-10 h-10 rounded-xl bg-red-500/10 dark:bg-red-400/10 flex items-center justify-center">
+                              <ArrowDownRight className="w-5 h-5 text-red-600 dark:text-red-400" />
+                            </div>
+                            <div>
+                              <h4 className="text-sm font-bold text-gray-900 dark:text-white">{order.item_name}</h4>
+                              <div className="flex items-center gap-2 mt-0.5 flex-wrap">
+                                <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                                  {order.client_name}
+                                </span>
+                                <span className="text-[10px] text-gray-300 dark:text-gray-600">•</span>
+                                <span className="text-[11px] text-gray-400 dark:text-gray-500">
+                                  {new Date(order.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                                </span>
+                                <span className="text-[10px] text-gray-300 dark:text-gray-600">•</span>
+                                <span className="text-[10px] font-mono text-gray-400 dark:text-gray-500">
+                                  {order.invoice_number}
+                                </span>
+                                {order.transaction_id && (
+                                  <>
+                                    <span className="text-[10px] text-gray-300 dark:text-gray-600">•</span>
+                                    <span className="text-[10px] font-mono px-1.5 py-0.5 bg-gray-100 dark:bg-white/[0.04] rounded text-gray-400 dark:text-gray-500">
+                                      {order.transaction_id}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-sm font-bold text-gray-900 dark:text-white">
+                              −{order.quantity} units
+                            </p>
+                            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                              ₹{order.amount.toLocaleString("en-IN")}
+                            </p>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          /* ─── STOCK VIEW ─────────────────────── */
+          <>
+            {/* Search & Filter */}
+            <div className="flex flex-col md:flex-row gap-3 mb-6">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="Search products or SKU..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-10 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
+                />
+              </div>
+              <div className="flex gap-3">
+                <Select value={filterStatus} onValueChange={setFilterStatus}>
+                  <SelectTrigger className="w-[160px] h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]">
+                    <SelectValue placeholder="Filter" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Items</SelectItem>
+                    <SelectItem value="in-stock">In Stock</SelectItem>
+                    <SelectItem value="low-stock">Low Stock</SelectItem>
+                    <SelectItem value="out-of-stock">Out of Stock</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Inventory Grid */}
+            {filteredInventory.length === 0 && !loading ? (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="flex flex-col items-center justify-center py-20"
+              >
+                <motion.div
+                  className="w-16 h-16 rounded-full bg-gray-100 dark:bg-white/[0.04] flex items-center justify-center mb-4"
+                  animate={{ y: [0, -6, 0] }}
+                  transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  <Package className="w-8 h-8 text-gray-400 dark:text-gray-500" />
                 </motion.div>
-              );
-            })}
-          </motion.div>
+                <p className="text-sm text-gray-500 dark:text-gray-400">
+                  {inventory.length === 0 ? "No products yet. Add your first item!" : "No items match your search."}
+                </p>
+              </motion.div>
+            ) : (
+              <motion.div
+                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"
+                initial="hidden"
+                animate="show"
+                variants={{
+                  hidden: {},
+                  show: { transition: { staggerChildren: 0.05 } },
+                }}
+              >
+                {filteredInventory.map((item) => {
+                  const status = getStockStatus(item.stock);
+                  return (
+                    <motion.div
+                      key={item.id}
+                      variants={{
+                        hidden: { opacity: 0, y: 20, scale: 0.96 },
+                        show: { opacity: 1, y: 0, scale: 1, transition: { type: "spring", stiffness: 150, damping: 18 } },
+                      }}
+                      layout
+                    >
+                      <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden group hover:translate-y-[-2px] transition-transform duration-300">
+                        <CardContent className="p-5">
+                          <div className="flex items-start justify-between mb-4">
+                            <div className="w-10 h-10 rounded-xl bg-blue-500/10 dark:bg-blue-400/10 flex items-center justify-center">
+                              <Package className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <div
+                                className={
+                                  status === "ok" ? "glow-green" : status === "low" ? "glow-amber" : "glow-red"
+                                }
+                              />
+                              <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
+                                {status === "ok" ? "In Stock" : status === "low" ? "Low Stock" : "Out of Stock"}
+                              </span>
+                            </div>
+                          </div>
+
+                          <h3 className="text-sm font-bold text-gray-900 dark:text-white mb-1 truncate">{item.name}</h3>
+                          <p className="text-[11px] text-gray-400 dark:text-gray-500 mb-4">SKU: {item.sku}</p>
+
+                          <div className="grid grid-cols-3 gap-3 text-center">
+                            <div className="px-2 py-2 rounded-lg bg-gray-50/80 dark:bg-white/[0.02]">
+                              <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase">Price</p>
+                              <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5">₹{item.price.toLocaleString("en-IN")}</p>
+                            </div>
+                            <div className="px-2 py-2 rounded-lg bg-gray-50/80 dark:bg-white/[0.02]">
+                              <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase">Stock</p>
+                              <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5">{item.stock}</p>
+                            </div>
+                            <div className="px-2 py-2 rounded-lg bg-gray-50/80 dark:bg-white/[0.02]">
+                              <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase">Type</p>
+                              <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5 truncate">{item.category}</p>
+                            </div>
+                          </div>
+
+                          {/* Actions */}
+                          <div className="flex gap-2 mt-4 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => openEdit(item)}
+                              className="flex-1 h-8 text-xs rounded-lg bg-gray-100/80 dark:bg-white/[0.04] hover:bg-gray-200/80 dark:hover:bg-white/[0.08]"
+                            >
+                              <Pencil className="w-3 h-3 mr-1.5" />
+                              Edit
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDeleteItem(item)}
+                              className="h-8 text-xs rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  );
+                })}
+              </motion.div>
+            )}
+          </>
         )}
       </motion.div>
 
-      {/* FAB - Floating Add Button */}
-      <motion.button
-        onClick={() => { resetForm(); setIsAddDialogOpen(true); }}
-        className="fixed bottom-8 right-8 w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_8px_32px_-4px_rgba(59,130,246,0.5)] flex items-center justify-center z-30"
-        whileHover={{ scale: 1.08, y: -2 }}
-        whileTap={{ scale: 0.95 }}
-        animate={{ y: [0, -4, 0] }}
-        transition={{ y: { duration: 3, repeat: Infinity, ease: "easeInOut" } }}
-      >
-        <Plus className="w-6 h-6" />
-      </motion.button>
+      {/* FAB - Floating Add Button (only on stock view) */}
+      {view === "stock" && (
+        <motion.button
+          onClick={() => { resetForm(); setIsAddDialogOpen(true); }}
+          className="fixed bottom-8 right-8 w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_8px_32px_-4px_rgba(59,130,246,0.5)] flex items-center justify-center z-30"
+          whileHover={{ scale: 1.08, y: -2 }}
+          whileTap={{ scale: 0.95 }}
+          animate={{ y: [0, -4, 0] }}
+          transition={{ y: { duration: 3, repeat: Infinity, ease: "easeInOut" } }}
+        >
+          <Plus className="w-6 h-6" />
+        </motion.button>
+      )}
 
       {/* Add/Edit Dialog */}
       <Dialog open={isAddDialogOpen} onOpenChange={(open) => { if (!open) resetForm(); }}>

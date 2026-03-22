@@ -22,6 +22,7 @@ interface InvoiceItem {
 interface SavedInvoice {
   id: string;
   invoice_number: string;
+  transaction_id: string;
   client_name: string;
   client_phone: string;
   subtotal: number;
@@ -113,7 +114,9 @@ export function Invoicing() {
 
     setIsSaving(true);
     try {
-      const invoiceNumber = `INV-${Date.now().toString().slice(-6)}`;
+      // Generate unique IDs
+      const txnId = `TXN-${crypto.randomUUID().split('-')[0].toUpperCase()}`;
+      const invoiceNumber = `INV-${Date.now().toString(36).toUpperCase()}`;
 
       // Save invoice
       const { data: invoiceData, error: invoiceError } = await supabase
@@ -121,6 +124,7 @@ export function Invoicing() {
         .insert({
           user_id: user!.id,
           invoice_number: invoiceNumber,
+          transaction_id: txnId,
           client_name: clientName,
           client_phone: clientPhone,
           remarks: remarks || null,
@@ -300,6 +304,7 @@ export function Invoicing() {
                           <h4 className="text-sm font-bold text-gray-900 dark:text-white">{inv.invoice_number}</h4>
                           <p className="text-[11px] text-gray-500 dark:text-gray-400">
                             {inv.client_name} • {new Date(inv.created_at).toLocaleDateString("en-IN")}
+                            {inv.transaction_id && <span className="text-gray-400"> • {inv.transaction_id}</span>}
                           </p>
                         </div>
                       </div>
@@ -512,6 +517,11 @@ export function Invoicing() {
                     <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
                       {generatedInvoice.invoice_number}
                     </p>
+                    {generatedInvoice.transaction_id && (
+                      <p className="text-[11px] font-mono text-gray-400 dark:text-gray-500 mt-1 px-2 py-0.5 bg-gray-100 dark:bg-white/[0.04] rounded-md inline-block">
+                        {generatedInvoice.transaction_id}
+                      </p>
+                    )}
                   </div>
                 </div>
 

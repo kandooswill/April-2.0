@@ -308,8 +308,8 @@ export function Invoicing() {
                   >
                     <CardContent className="p-4 flex items-center justify-between">
                       <div className="flex items-center gap-4">
-                        <div className="w-10 h-10 rounded-xl bg-blue-500/10 dark:bg-blue-400/10 flex items-center justify-center">
-                          <FileText className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                        <div className="w-10 h-10 rounded-xl bg-[#0047FF]/10 dark:bg-[#4D7FFF]/10 flex items-center justify-center">
+                          <FileText className="w-5 h-5 text-[#0047FF] dark:text-[#4D7FFF]" />
                         </div>
                         <div>
                           <h4 className="text-sm font-bold text-gray-900 dark:text-white">{inv.invoice_number}</h4>
@@ -373,7 +373,7 @@ export function Invoicing() {
                         <button
                           key={inv.name}
                           onClick={() => setCurrentItem({ name: inv.name, quantity: "1", rate: inv.price.toString() })}
-                          className="px-3 py-1.5 text-[11px] font-medium bg-blue-50 dark:bg-blue-500/10 text-blue-700 dark:text-blue-400 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-500/20 transition-colors"
+                          className="px-3 py-1.5 text-[11px] font-medium bg-[#0047FF]/[0.06] dark:bg-[#0047FF]/10 text-[#0047FF] dark:text-[#4D7FFF] rounded-lg hover:bg-blue-100 dark:hover:bg-[#0047FF]/[0.06]0/20 transition-colors"
                         >
                           {inv.name}
                         </button>
@@ -405,7 +405,7 @@ export function Invoicing() {
                     <Button
                       onClick={addItem}
                       size="icon"
-                      className="w-10 h-10 rounded-xl bg-blue-600 hover:bg-blue-700"
+                      className="w-10 h-10 rounded-xl bg-[#0047FF] hover:bg-[#003BD9]"
                     >
                       <Plus className="w-4 h-4" />
                     </Button>
@@ -451,7 +451,7 @@ export function Invoicing() {
                     onChange={(e) => setRemarks(e.target.value)}
                     placeholder="Payment terms, thank you note, or any additional notes..."
                     rows={3}
-                    className="w-full px-4 py-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 resize-none focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/40 transition-all"
+                    className="w-full px-4 py-3 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] text-sm text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500 resize-none focus:outline-none focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/40 transition-all"
                   />
                 </CardContent>
               </Card>
@@ -524,7 +524,7 @@ export function Invoicing() {
                     <Separator className="opacity-20" />
                     <div className="flex justify-between">
                       <span className="text-base font-bold text-gray-900 dark:text-white">Total</span>
-                      <span className="text-lg font-bold bg-gradient-to-r from-blue-600 to-blue-700 bg-clip-text text-transparent">
+                      <span className="text-lg font-bold bg-gradient-to-r from-[#0047FF] to-[#002299] bg-clip-text text-transparent">
                         ₹{total.toLocaleString("en-IN", { maximumFractionDigits: 2 })}
                       </span>
                     </div>
@@ -534,7 +534,7 @@ export function Invoicing() {
                     <Button
                       onClick={generateInvoice}
                       disabled={isSaving}
-                      className="w-full h-11 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-xl font-medium shadow-[0_4px_16px_-2px_rgba(59,130,246,0.4)] transition-all"
+                      className="w-full h-11 bg-gradient-to-r from-[#0047FF] to-[#002299] hover:from-[#003BD9] hover:to-[#001A80] text-white rounded-xl font-medium shadow-[0_4px_16px_-2px_rgba(0,71,255,0.4)] transition-all"
                     >
                       {isSaving ? (
                         <Loader2 className="w-4 h-4 animate-spin mr-2" />

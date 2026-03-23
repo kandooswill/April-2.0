@@ -6,6 +6,56 @@ import { useAuth } from "@/app/context/AuthContext";
 import { cn } from "./ui/utils";
 import { toast } from "sonner";
 
+/* ── April.ink Logo Mark ── */
+function AprilLogo({ size = "default" }: { size?: "default" | "small" }) {
+  const w = size === "small" ? 28 : 36;
+  return (
+    <motion.div
+      className="ink-drop-pulse flex items-center gap-2.5"
+      whileHover={{ scale: 1.02 }}
+      transition={{ type: "spring", stiffness: 300 }}
+    >
+      {/* Zero-G Ink Drop */}
+      <svg width={w} height={w} viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <defs>
+          <radialGradient id="inkGrad" cx="50%" cy="42%" r="50%">
+            <stop offset="0%" stopColor="var(--ink-blue)" />
+            <stop offset="100%" stopColor="#002299" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="18" cy="17" rx="13" ry="14.5" fill="url(#inkGrad)" />
+        <ellipse cx="13.5" cy="12.5" rx="4" ry="3" fill="white" opacity="0.22" />
+        {/* The "A" — bespoke, ink-written */}
+        <text
+          x="18" y="22"
+          textAnchor="middle"
+          fill="white"
+          fontSize="15"
+          fontFamily="'Plus Jakarta Sans', sans-serif"
+          fontWeight="800"
+          letterSpacing="-0.5"
+        >A</text>
+      </svg>
+
+      {/* Wordmark */}
+      <div className="flex items-baseline">
+        <span
+          className="text-[15px] font-extrabold text-gray-900 dark:text-white tracking-tight"
+          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+        >
+          April
+        </span>
+        <span
+          className="text-[15px] font-medium text-gray-400 dark:text-gray-500 tracking-tight"
+          style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+        >
+          .ink
+        </span>
+      </div>
+    </motion.div>
+  );
+}
+
 export function Layout() {
   const location = useLocation();
   const { user, profile, signOut } = useAuth();
@@ -41,7 +91,7 @@ export function Layout() {
   const userEmail = user?.email || "";
 
   return (
-    <div className="flex h-screen bg-[#F9FAFB] dark:bg-[#050505] transition-colors duration-500">
+    <div className="flex h-screen bg-[#FDFDFD] dark:bg-[#08080A] transition-colors duration-500">
       {/* Mobile overlay */}
       <AnimatePresence>
         {sidebarOpen && (
@@ -66,18 +116,9 @@ export function Layout() {
       >
         {/* Brand */}
         <div className="p-6 pb-4 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <motion.div
-              className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center shadow-[0_4px_16px_-2px_rgba(59,130,246,0.4)]"
-              whileHover={{ scale: 1.05, rotate: 10 }}
-              transition={{ type: "spring", stiffness: 300 }}
-            >
-              <div className="w-4.5 h-4.5 rounded-full border-2 border-white" />
-            </motion.div>
-            <div>
-              <h1 className="text-sm font-bold text-gray-900 dark:text-white tracking-tight">Business Hub</h1>
-              <p className="text-[11px] text-gray-400 dark:text-gray-500">{businessName}</p>
-            </div>
+          <div>
+            <AprilLogo />
+            <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1 ml-[46px]">{businessName}</p>
           </div>
           <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 text-gray-400 hover:text-gray-600">
             <X className="w-5 h-5" />
@@ -104,9 +145,9 @@ export function Layout() {
                     to={item.path}
                     onClick={() => setSidebarOpen(false)}
                     className={cn(
-                      "flex items-center gap-3 px-4 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200",
+                      "flex items-center gap-3 px-4 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-200 relative",
                       isActive
-                        ? "bg-blue-600/[0.08] dark:bg-blue-500/[0.12] text-blue-700 dark:text-blue-400 shadow-[0_1px_3px_rgba(59,130,246,0.08)]"
+                        ? "bg-[#0047FF]/[0.07] dark:bg-[#4D7FFF]/[0.1] text-[#0047FF] dark:text-[#4D7FFF] shadow-[0_1px_3px_rgba(0,71,255,0.06)]"
                         : "text-gray-500 dark:text-gray-400 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] hover:text-gray-900 dark:hover:text-white"
                     )}
                   >
@@ -115,7 +156,7 @@ export function Layout() {
                     {isActive && (
                       <motion.div
                         layoutId="activeNav"
-                        className="absolute left-0 w-[3px] h-5 bg-blue-600 dark:bg-blue-400 rounded-r-full"
+                        className="absolute left-0 w-[3px] h-5 bg-[#0047FF] dark:bg-[#4D7FFF] rounded-r-full"
                         transition={{ type: "spring", stiffness: 300, damping: 30 }}
                       />
                     )}
@@ -146,7 +187,7 @@ export function Layout() {
 
           {/* User info & logout */}
           <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.02]">
-            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-500 flex items-center justify-center text-white text-[11px] font-bold">
+            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#0047FF] to-[#002299] flex items-center justify-center text-white text-[11px] font-bold">
               {userEmail.charAt(0).toUpperCase()}
             </div>
             <div className="flex-1 min-w-0">
@@ -158,7 +199,7 @@ export function Layout() {
               onClick={handleSignOut}
               whileHover={{ scale: 1.1 }}
               whileTap={{ scale: 0.9 }}
-              className="p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
+              className="ink-vibrate p-1.5 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-colors"
               title="Sign out"
             >
               <LogOut className="w-4 h-4" />
@@ -170,19 +211,14 @@ export function Layout() {
       {/* Main Content */}
       <main className="flex-1 overflow-auto">
         {/* Mobile header */}
-        <div className="lg:hidden sticky top-0 z-30 flex items-center gap-3 p-4 bg-white/80 dark:bg-[#050505]/80 backdrop-blur-xl border-b border-black/[0.04] dark:border-white/[0.04]">
+        <div className="lg:hidden sticky top-0 z-30 flex items-center gap-3 p-4 bg-[#FDFDFD]/80 dark:bg-[#08080A]/80 backdrop-blur-xl border-b border-black/[0.04] dark:border-white/[0.04]">
           <button
             onClick={() => setSidebarOpen(true)}
             className="p-2 rounded-xl text-gray-600 dark:text-gray-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.04]"
           >
             <Menu className="w-5 h-5" />
           </button>
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-full bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center">
-              <div className="w-3 h-3 rounded-full border-[1.5px] border-white" />
-            </div>
-            <span className="text-sm font-bold text-gray-900 dark:text-white">Business Hub</span>
-          </div>
+          <AprilLogo size="small" />
         </div>
 
         <Outlet />

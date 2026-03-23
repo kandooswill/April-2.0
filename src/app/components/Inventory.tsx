@@ -454,8 +454,8 @@ export function Inventory() {
                       <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden group hover:translate-y-[-2px] transition-transform duration-300">
                         <CardContent className="p-5">
                           <div className="flex items-start justify-between mb-4">
-                            <div className="w-10 h-10 rounded-xl bg-blue-500/10 dark:bg-blue-400/10 flex items-center justify-center">
-                              <Package className="w-5 h-5 text-blue-600 dark:text-blue-400" />
+                            <div className="w-10 h-10 rounded-xl bg-[#0047FF]/10 dark:bg-[#4D7FFF]/10 flex items-center justify-center">
+                              <Package className="w-5 h-5 text-[#0047FF] dark:text-[#4D7FFF]" />
                             </div>
                             <div className="flex items-center gap-2">
                               <div
@@ -522,7 +522,7 @@ export function Inventory() {
       {view === "stock" && (
         <motion.button
           onClick={() => { resetForm(); setIsAddDialogOpen(true); }}
-          className="fixed bottom-8 right-8 w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-blue-700 text-white shadow-[0_8px_32px_-4px_rgba(59,130,246,0.5)] flex items-center justify-center z-30"
+          className="fixed bottom-8 right-8 w-14 h-14 rounded-2xl bg-gradient-to-br from-[#0047FF] to-[#002299] text-white shadow-[0_8px_32px_-4px_rgba(0,71,255,0.5)] flex items-center justify-center z-30"
           whileHover={{ scale: 1.08, y: -2 }}
           whileTap={{ scale: 0.95 }}
           animate={{ y: [0, -4, 0] }}
@@ -597,7 +597,7 @@ export function Inventory() {
               <Button
                 onClick={handleSave}
                 disabled={isSaving}
-                className="w-full h-11 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-xl font-medium shadow-[0_4px_16px_-2px_rgba(59,130,246,0.4)] transition-all"
+                className="w-full h-11 bg-gradient-to-r from-[#0047FF] to-[#002299] hover:from-[#003BD9] hover:to-[#001A80] text-white rounded-xl font-medium shadow-[0_4px_16px_-2px_rgba(0,71,255,0.4)] transition-all"
               >
                 {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
                 {editItem ? "Update Item" : "Add Item"}

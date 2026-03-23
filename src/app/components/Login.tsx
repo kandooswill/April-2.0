@@ -46,24 +46,24 @@ export function Login() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#F9FAFB] dark:bg-[#050505]">
-      {/* Ambient floating orbs */}
+    <div className="min-h-screen flex items-center justify-center relative overflow-hidden bg-[#FDFDFD] dark:bg-[#08080A]">
+      {/* Ambient ink orbs */}
       <div className="absolute inset-0 overflow-hidden pointer-events-none">
         <motion.div
-          className="absolute w-[500px] h-[500px] rounded-full opacity-[0.07] dark:opacity-[0.04]"
-          style={{ background: "radial-gradient(circle, #3b82f6, transparent 70%)", top: "-10%", right: "-5%" }}
+          className="absolute w-[500px] h-[500px] rounded-full opacity-[0.06] dark:opacity-[0.04]"
+          style={{ background: "radial-gradient(circle, #0047FF, transparent 70%)", top: "-10%", right: "-5%" }}
           animate={{ y: [0, 30, 0], x: [0, -15, 0] }}
           transition={{ duration: 8, repeat: Infinity, ease: "easeInOut" }}
         />
         <motion.div
-          className="absolute w-[400px] h-[400px] rounded-full opacity-[0.05] dark:opacity-[0.03]"
-          style={{ background: "radial-gradient(circle, #8b5cf6, transparent 70%)", bottom: "-5%", left: "-5%" }}
+          className="absolute w-[400px] h-[400px] rounded-full opacity-[0.04] dark:opacity-[0.03]"
+          style={{ background: "radial-gradient(circle, #4D7FFF, transparent 70%)", bottom: "-5%", left: "-5%" }}
           animate={{ y: [0, -20, 0], x: [0, 20, 0] }}
           transition={{ duration: 10, repeat: Infinity, ease: "easeInOut" }}
         />
         <motion.div
-          className="absolute w-[300px] h-[300px] rounded-full opacity-[0.04] dark:opacity-[0.02]"
-          style={{ background: "radial-gradient(circle, #06b6d4, transparent 70%)", top: "50%", left: "30%" }}
+          className="absolute w-[300px] h-[300px] rounded-full opacity-[0.03] dark:opacity-[0.02]"
+          style={{ background: "radial-gradient(circle, #002299, transparent 70%)", top: "50%", left: "30%" }}
           animate={{ y: [0, 15, 0], scale: [1, 1.1, 1] }}
           transition={{ duration: 12, repeat: Infinity, ease: "easeInOut" }}
         />
@@ -77,16 +77,32 @@ export function Login() {
         className="relative z-10 w-full max-w-md mx-4"
       >
         <div className="bg-white/80 dark:bg-white/[0.04] backdrop-blur-2xl rounded-3xl border border-white/50 dark:border-white/[0.06] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.08)] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.5)] p-8 md:p-10">
-          {/* Logo */}
+          {/* April.ink Logo */}
           <motion.div
-            className="flex justify-center mb-8"
+            className="flex justify-center mb-6"
             initial={{ scale: 0, rotate: -180 }}
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: "spring", stiffness: 200, damping: 15, delay: 0.2 }}
           >
-            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-blue-600 to-blue-700 flex items-center justify-center shadow-[0_8px_30px_-4px_rgba(59,130,246,0.4)]">
-              <div className="w-7 h-7 rounded-full border-[3px] border-white" />
-            </div>
+            <svg width="56" height="56" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" className="ink-drop-pulse">
+              <defs>
+                <radialGradient id="loginInkGrad" cx="50%" cy="42%" r="50%">
+                  <stop offset="0%" stopColor="#0047FF" />
+                  <stop offset="100%" stopColor="#002299" />
+                </radialGradient>
+              </defs>
+              <ellipse cx="18" cy="17" rx="13" ry="14.5" fill="url(#loginInkGrad)" />
+              <ellipse cx="13.5" cy="12.5" rx="4" ry="3" fill="white" opacity="0.22" />
+              <text
+                x="18" y="22"
+                textAnchor="middle"
+                fill="white"
+                fontSize="15"
+                fontFamily="'Plus Jakarta Sans', sans-serif"
+                fontWeight="800"
+                letterSpacing="-0.5"
+              >A</text>
+            </svg>
           </motion.div>
 
           {/* Title */}
@@ -96,13 +112,24 @@ export function Login() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.3, duration: 0.5 }}
           >
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">
-              {isSignUp ? "Create your account" : "Welcome back"}
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
+            <div className="flex items-baseline justify-center gap-0 mb-2">
+              <span
+                className="text-2xl font-extrabold text-gray-900 dark:text-white tracking-tight"
+                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              >
+                April
+              </span>
+              <span
+                className="text-2xl font-medium text-gray-400 dark:text-gray-500 tracking-tight"
+                style={{ fontFamily: "'Plus Jakarta Sans', sans-serif" }}
+              >
+                .ink
+              </span>
+            </div>
+            <p className="text-sm text-gray-500 dark:text-gray-400">
               {isSignUp
                 ? "Start managing your business effortlessly"
-                : "Sign in to your business dashboard"}
+                : "Business, written better."}
             </p>
           </motion.div>
 
@@ -127,7 +154,7 @@ export function Login() {
                       value={businessName}
                       onChange={(e) => setBusinessName(e.target.value)}
                       placeholder="Your Business"
-                      className="pl-10 h-12 bg-gray-50/80 dark:bg-white/[0.04] border-gray-200/80 dark:border-white/[0.08] rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 transition-all"
+                      className="pl-10 h-12 bg-gray-50/80 dark:bg-white/[0.04] border-gray-200/80 dark:border-white/[0.08] rounded-xl focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all"
                     />
                   </div>
                 </motion.div>
@@ -147,7 +174,7 @@ export function Login() {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
                   required
-                  className="pl-10 h-12 bg-gray-50/80 dark:bg-white/[0.04] border-gray-200/80 dark:border-white/[0.08] rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 transition-all"
+                  className="pl-10 h-12 bg-gray-50/80 dark:bg-white/[0.04] border-gray-200/80 dark:border-white/[0.08] rounded-xl focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all"
                 />
               </div>
             </div>
@@ -166,7 +193,7 @@ export function Login() {
                   placeholder="••••••••"
                   required
                   minLength={6}
-                  className="pl-10 h-12 bg-gray-50/80 dark:bg-white/[0.04] border-gray-200/80 dark:border-white/[0.08] rounded-xl focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500/50 transition-all"
+                  className="pl-10 h-12 bg-gray-50/80 dark:bg-white/[0.04] border-gray-200/80 dark:border-white/[0.08] rounded-xl focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all"
                 />
               </div>
             </div>
@@ -175,7 +202,7 @@ export function Login() {
               <Button
                 type="submit"
                 disabled={isLoading}
-                className="w-full h-12 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-xl font-medium shadow-[0_4px_20px_-4px_rgba(59,130,246,0.5)] hover:shadow-[0_8px_30px_-4px_rgba(59,130,246,0.6)] transition-all duration-300"
+                className="w-full h-12 bg-gradient-to-r from-[#0047FF] to-[#002299] hover:from-[#003BD9] hover:to-[#001A80] text-white rounded-xl font-medium shadow-[0_4px_20px_-4px_rgba(0,71,255,0.5)] hover:shadow-[0_8px_30px_-4px_rgba(0,71,255,0.6)] transition-all duration-300"
               >
                 {isLoading ? (
                   <Loader2 className="w-5 h-5 animate-spin" />
@@ -194,7 +221,7 @@ export function Login() {
             <button
               type="button"
               onClick={() => setIsSignUp(!isSignUp)}
-              className="text-sm text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+              className="text-sm text-gray-500 dark:text-gray-400 hover:text-[#0047FF] dark:hover:text-[#4D7FFF] transition-colors"
             >
               {isSignUp
                 ? "Already have an account? Sign in"
@@ -210,7 +237,7 @@ export function Login() {
           animate={{ opacity: 1 }}
           transition={{ delay: 0.6 }}
         >
-          Secure · Private · Your data stays yours
+          The fluid way to finance.
         </motion.p>
       </motion.div>
     </div>

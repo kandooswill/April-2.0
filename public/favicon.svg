@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <radialGradient id="ink" cx="50%" cy="45%" r="50%">
+      <stop offset="0%" stop-color="#0047FF"/>
+      <stop offset="100%" stop-color="#002299"/>
+    </radialGradient>
+  </defs>
+  <!-- Zero-G ink drop — slightly stretched vertically for antigravity effect -->
+  <ellipse cx="16" cy="15" rx="11" ry="12.5" fill="url(#ink)"/>
+  <!-- Highlight reflection -->
+  <ellipse cx="12" cy="11" rx="3.5" ry="2.5" fill="white" opacity="0.25"/>
+</svg>

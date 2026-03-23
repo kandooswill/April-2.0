@@ -117,15 +117,15 @@ export function Dashboard() {
       label: "Total Revenue",
       value: `₹${totalSales.toLocaleString("en-IN")}`,
       icon: DollarSign,
-      gradient: "from-blue-500 to-blue-600",
-      iconBg: "bg-blue-500/10 dark:bg-blue-400/10",
+      gradient: "from-[#0047FF] to-[#002299]",
+      iconBg: "bg-[#0047FF]/10 dark:bg-[#4D7FFF]/10",
     },
     {
       label: "Invoices",
       value: totalOrders.toString(),
       icon: FileText,
-      gradient: "from-emerald-500 to-emerald-600",
-      iconBg: "bg-emerald-500/10 dark:bg-emerald-400/10",
+      gradient: "from-[#00C853] to-[#009624]",
+      iconBg: "bg-[#00C853]/10 dark:bg-[#69F0AE]/10",
     },
     {
       label: "Low Stock",
@@ -139,8 +139,8 @@ export function Dashboard() {
       label: "Products",
       value: totalProducts.toString(),
       icon: Package,
-      gradient: "from-violet-500 to-purple-600",
-      iconBg: "bg-violet-500/10 dark:bg-violet-400/10",
+      gradient: "from-[#4D7FFF] to-[#0047FF]",
+      iconBg: "bg-[#4D7FFF]/10 dark:bg-[#4D7FFF]/10",
     },
   ];
 
@@ -199,11 +199,11 @@ export function Dashboard() {
           className="flex flex-col items-center justify-center py-20"
         >
           <motion.div
-            className="w-20 h-20 rounded-full bg-gradient-to-br from-blue-500/10 to-purple-500/10 dark:from-blue-500/5 dark:to-purple-500/5 flex items-center justify-center mb-6"
+            className="w-20 h-20 rounded-full bg-gradient-to-br from-[#0047FF]/10 to-[#4D7FFF]/10 dark:from-[#0047FF]/5 dark:to-[#4D7FFF]/5 flex items-center justify-center mb-6"
             animate={{ y: [0, -8, 0] }}
             transition={{ duration: 3, repeat: Infinity, ease: "easeInOut" }}
           >
-            <Package className="w-10 h-10 text-blue-500/60 dark:text-blue-400/50" />
+            <Package className="w-10 h-10 text-[#0047FF]/60 dark:text-[#4D7FFF]/50" />
           </motion.div>
           <h2 className="text-lg font-bold text-gray-900 dark:text-white mb-2">Welcome to your dashboard</h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 text-center max-w-sm mb-6">
@@ -212,7 +212,7 @@ export function Dashboard() {
           <div className="flex gap-3">
             <Link
               to="/inventory"
-              className="px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white text-sm font-medium rounded-xl shadow-[0_4px_16px_-2px_rgba(59,130,246,0.4)] hover:shadow-[0_6px_24px_-2px_rgba(59,130,246,0.5)] transition-all"
+              className="px-5 py-2.5 bg-gradient-to-r from-[#0047FF] to-[#002299] text-white text-sm font-medium rounded-xl shadow-[0_4px_16px_-2px_rgba(0,71,255,0.4)] hover:shadow-[0_6px_24px_-2px_rgba(0,71,255,0.5)] transition-all"
             >
               Add Products
             </Link>
@@ -279,8 +279,8 @@ export function Dashboard() {
                     <AreaChart data={revenueData}>
                       <defs>
                         <linearGradient id="salesGradient" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.25} />
-                          <stop offset="100%" stopColor="#3b82f6" stopOpacity={0} />
+                          <stop offset="0%" stopColor="#0047FF" stopOpacity={0.25} />
+                          <stop offset="100%" stopColor="#0047FF" stopOpacity={0} />
                         </linearGradient>
                       </defs>
                       <XAxis
@@ -311,11 +311,11 @@ export function Dashboard() {
                       <Area
                         type="monotone"
                         dataKey="sales"
-                        stroke="#3b82f6"
+                        stroke="#0047FF"
                         strokeWidth={2.5}
                         fill="url(#salesGradient)"
                         dot={false}
-                        activeDot={{ r: 5, fill: "#3b82f6", stroke: "#fff", strokeWidth: 2 }}
+                        activeDot={{ r: 5, fill: "#0047FF", stroke: "#fff", strokeWidth: 2 }}
                       />
                     </AreaChart>
                   </ResponsiveContainer>
@@ -345,7 +345,7 @@ export function Dashboard() {
                         transition={{ delay: 0.5 + index * 0.05 }}
                         className="flex items-center gap-4 p-3.5 rounded-xl bg-gray-50/60 dark:bg-white/[0.02] hover:bg-gray-100/60 dark:hover:bg-white/[0.04] transition-colors"
                       >
-                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-blue-500 to-blue-600 text-white flex items-center justify-center text-[11px] font-bold shadow-[0_2px_8px_-2px_rgba(59,130,246,0.4)]">
+                        <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#0047FF] to-[#002299] text-white flex items-center justify-center text-[11px] font-bold shadow-[0_2px_8px_-2px_rgba(0,71,255,0.4)]">
                           {index + 1}
                         </div>
                         <div className="flex-1 min-w-0">

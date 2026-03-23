@@ -8,34 +8,22 @@ import { toast } from "sonner";
 
 /* ── April.ink Logo Mark ── */
 function AprilLogo({ size = "default" }: { size?: "default" | "small" }) {
-  const w = size === "small" ? 28 : 36;
   return (
-    <motion.div
-      className="ink-drop-pulse flex items-center gap-2.5"
-      whileHover={{ scale: 1.02 }}
-      transition={{ type: "spring", stiffness: 300 }}
-    >
-      {/* Zero-G Ink Drop */}
-      <svg width={w} height={w} viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <defs>
-          <radialGradient id="inkGrad" cx="50%" cy="42%" r="50%">
-            <stop offset="0%" stopColor="var(--ink-blue)" />
-            <stop offset="100%" stopColor="#002299" />
-          </radialGradient>
-        </defs>
-        <ellipse cx="18" cy="17" rx="13" ry="14.5" fill="url(#inkGrad)" />
-        <ellipse cx="13.5" cy="12.5" rx="4" ry="3" fill="white" opacity="0.22" />
-        {/* The "A" — bespoke, ink-written */}
-        <text
-          x="18" y="22"
-          textAnchor="middle"
-          fill="white"
-          fontSize="15"
-          fontFamily="'Plus Jakarta Sans', sans-serif"
-          fontWeight="800"
-          letterSpacing="-0.5"
-        >A</text>
-      </svg>
+    <div className="flex items-center gap-2.5">
+      {/* Original Icon */}
+      <motion.div
+        className={`${
+          size === "small" ? "w-7 h-7" : "w-10 h-10"
+        } rounded-full bg-gradient-to-br from-[#0047FF] to-[#002299] flex items-center justify-center shadow-[0_4px_16px_-2px_rgba(0,71,255,0.4)]`}
+        whileHover={{ scale: 1.05, rotate: 10 }}
+        transition={{ type: "spring", stiffness: 300 }}
+      >
+        <div
+          className={`${
+            size === "small" ? "w-3 h-3 border-[1.5px]" : "w-[18px] h-[18px] border-2"
+          } rounded-full border-white`}
+        />
+      </motion.div>
 
       {/* Wordmark */}
       <div className="flex items-baseline">
@@ -52,7 +40,7 @@ function AprilLogo({ size = "default" }: { size?: "default" | "small" }) {
           .ink
         </span>
       </div>
-    </motion.div>
+    </div>
   );
 }
 

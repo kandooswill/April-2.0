@@ -84,25 +84,9 @@ export function Login() {
             animate={{ scale: 1, rotate: 0 }}
             transition={{ type: "spring", stiffness: 200, damping: 15, delay: 0.2 }}
           >
-            <svg width="56" height="56" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg" className="ink-drop-pulse">
-              <defs>
-                <radialGradient id="loginInkGrad" cx="50%" cy="42%" r="50%">
-                  <stop offset="0%" stopColor="#0047FF" />
-                  <stop offset="100%" stopColor="#002299" />
-                </radialGradient>
-              </defs>
-              <ellipse cx="18" cy="17" rx="13" ry="14.5" fill="url(#loginInkGrad)" />
-              <ellipse cx="13.5" cy="12.5" rx="4" ry="3" fill="white" opacity="0.22" />
-              <text
-                x="18" y="22"
-                textAnchor="middle"
-                fill="white"
-                fontSize="15"
-                fontFamily="'Plus Jakarta Sans', sans-serif"
-                fontWeight="800"
-                letterSpacing="-0.5"
-              >A</text>
-            </svg>
+            <div className="w-16 h-16 rounded-full bg-gradient-to-br from-[#0047FF] to-[#002299] flex items-center justify-center shadow-[0_8px_30px_-4px_rgba(0,71,255,0.4)]">
+              <div className="w-7 h-7 rounded-full border-[3px] border-white" />
+            </div>
           </motion.div>
 
           {/* Title */}

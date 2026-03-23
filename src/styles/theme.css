@@ -303,21 +303,7 @@
   animation: float-bob 3s ease-in-out infinite;
 }
 
-/* Ink drop pulse — for logo/favicon */
-@keyframes ink-drop-pulse {
-  0%, 100% { 
-    transform: scale(1);
-    filter: drop-shadow(0 0 0px var(--ink-blue));
-  }
-  50% { 
-    transform: scale(1.06);
-    filter: drop-shadow(0 0 8px var(--ink-blue));
-  }
-}
 
-.ink-drop-pulse {
-  animation: ink-drop-pulse 3s ease-in-out infinite;
-}
 
 /* Ink vibrate — destructive hover micro-interaction */
 @keyframes ink-vibrate {

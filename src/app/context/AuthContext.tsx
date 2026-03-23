@@ -7,6 +7,7 @@ interface Profile {
   business_name: string;
   upi_vpa: string;
   gst_number: string;
+  registered_address: string;
 }
 
 interface AuthContextType {

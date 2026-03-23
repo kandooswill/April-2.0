@@ -13,6 +13,7 @@ import { Save, Building2, QrCode, FileText, Loader2 } from "lucide-react";
 export function Settings() {
   const { user, profile, refreshProfile } = useAuth();
   const [businessName, setBusinessName] = useState("");
+  const [registeredAddress, setRegisteredAddress] = useState("");
   const [upiVpa, setUpiVpa] = useState("");
   const [gstNumber, setGstNumber] = useState("");
   const [isSaving, setIsSaving] = useState(false);
@@ -20,6 +21,7 @@ export function Settings() {
   useEffect(() => {
     if (profile) {
       setBusinessName(profile.business_name || "");
+      setRegisteredAddress(profile.registered_address || "");
       setUpiVpa(profile.upi_vpa || "");
       setGstNumber(profile.gst_number || "");
     }
@@ -33,6 +35,7 @@ export function Settings() {
         .from("profiles")
         .update({
           business_name: businessName,
+          registered_address: registeredAddress,
           upi_vpa: upiVpa,
           gst_number: gstNumber,
           updated_at: new Date().toISOString(),
@@ -81,6 +84,19 @@ export function Settings() {
                   onChange={(e) => setBusinessName(e.target.value)}
                   placeholder="Your Business Name"
                   className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                />
+              </div>
+              <div>
+                <Label htmlFor="registeredAddress" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Registered Address
+                </Label>
+                <textarea
+                  id="registeredAddress"
+                  value={registeredAddress}
+                  onChange={(e) => setRegisteredAddress(e.target.value)}
+                  placeholder="Full business address"
+                  rows={3}
+                  className="mt-1.5 w-full rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all resize-none"
                 />
               </div>
               <div>

@@ -8,7 +8,14 @@ import { Label } from "./ui/label";
 import { Button } from "./ui/button";
 import { Separator } from "./ui/separator";
 import { toast } from "sonner";
-import { Save, Building2, QrCode, FileText, Loader2 } from "lucide-react";
+import { Save, Building2, QrCode, FileText, Loader2, LayoutTemplate, Check } from "lucide-react";
+
+const TEMPLATES = [
+  { id: "classic", name: "Classic", desc: "Clean & minimal" },
+  { id: "modern", name: "Modern", desc: "Bold gradient header" },
+  { id: "compact", name: "Compact", desc: "Dense table layout" },
+  { id: "formal", name: "Formal", desc: "SGST/CGST split, bordered" },
+] as const;
 
 export function Settings() {
   const { user, profile, refreshProfile } = useAuth();
@@ -16,6 +23,8 @@ export function Settings() {
   const [registeredAddress, setRegisteredAddress] = useState("");
   const [upiVpa, setUpiVpa] = useState("");
   const [gstNumber, setGstNumber] = useState("");
+  const [invoiceTc, setInvoiceTc] = useState("");
+  const [invoiceTemplate, setInvoiceTemplate] = useState("classic");
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -24,6 +33,8 @@ export function Settings() {
       setRegisteredAddress(profile.registered_address || "");
       setUpiVpa(profile.upi_vpa || "");
       setGstNumber(profile.gst_number || "");
+      setInvoiceTc(profile.invoice_tc || "");
+      setInvoiceTemplate(profile.invoice_template || "classic");
     }
   }, [profile]);
 
@@ -38,6 +49,8 @@ export function Settings() {
           registered_address: registeredAddress,
           upi_vpa: upiVpa,
           gst_number: gstNumber,
+          invoice_tc: invoiceTc,
+          invoice_template: invoiceTemplate,
           updated_at: new Date().toISOString(),
         })
         .eq("id", user.id);
@@ -69,7 +82,7 @@ export function Settings() {
           <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-base">
-                <Building2 className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <Building2 className="w-4 h-4 text-[#0047FF] dark:text-[#4D7FFF]" />
                 Business Profile
               </CardTitle>
             </CardHeader>
@@ -117,7 +130,7 @@ export function Settings() {
           <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-base">
-                <QrCode className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <QrCode className="w-4 h-4 text-[#0047FF] dark:text-[#4D7FFF]" />
                 UPI Payment
               </CardTitle>
             </CardHeader>
@@ -144,7 +157,7 @@ export function Settings() {
           <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden">
             <CardHeader className="pb-4">
               <CardTitle className="flex items-center gap-2 text-base">
-                <FileText className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <FileText className="w-4 h-4 text-[#0047FF] dark:text-[#4D7FFF]" />
                 Tax Details
               </CardTitle>
             </CardHeader>
@@ -164,6 +177,67 @@ export function Settings() {
             </CardContent>
           </Card>
 
+          {/* Invoice Template Picker */}
+          <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <LayoutTemplate className="w-4 h-4 text-[#0047FF] dark:text-[#4D7FFF]" />
+                Invoice Template
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="grid grid-cols-2 gap-3">
+                {TEMPLATES.map((t) => (
+                  <button
+                    key={t.id}
+                    onClick={() => setInvoiceTemplate(t.id)}
+                    className={`relative p-4 rounded-xl border-2 text-left transition-all duration-200 ${
+                      invoiceTemplate === t.id
+                        ? "border-[#0047FF] dark:border-[#4D7FFF] bg-[#0047FF]/[0.04] dark:bg-[#4D7FFF]/[0.06]"
+                        : "border-gray-200/60 dark:border-white/[0.06] hover:border-gray-300 dark:hover:border-white/[0.12]"
+                    }`}
+                  >
+                    {invoiceTemplate === t.id && (
+                      <div className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[#0047FF] dark:bg-[#4D7FFF] flex items-center justify-center">
+                        <Check className="w-3 h-3 text-white" />
+                      </div>
+                    )}
+                    <p className="text-sm font-semibold text-gray-900 dark:text-white">{t.name}</p>
+                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{t.desc}</p>
+                  </button>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Invoice Terms & Conditions */}
+          <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <FileText className="w-4 h-4 text-[#0047FF] dark:text-[#4D7FFF]" />
+                Invoice Terms & Conditions
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div>
+                <Label htmlFor="invoiceTc" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">
+                  Default T&C (appears on all invoices)
+                </Label>
+                <textarea
+                  id="invoiceTc"
+                  value={invoiceTc}
+                  onChange={(e) => setInvoiceTc(e.target.value)}
+                  placeholder="Goods once sold will not be taken back or exchanged.&#10;All disputes subject to local jurisdiction only."
+                  rows={4}
+                  className="mt-1.5 w-full rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all resize-none"
+                />
+                <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-2">
+                  These terms will appear at the bottom of every generated invoice.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
           <Separator className="opacity-30" />
 
           {/* Save Button */}
@@ -171,7 +245,7 @@ export function Settings() {
             <Button
               onClick={handleSave}
               disabled={isSaving}
-              className="w-full h-12 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-xl font-medium shadow-[0_4px_20px_-4px_rgba(59,130,246,0.5)] transition-all duration-300"
+              className="w-full h-12 bg-gradient-to-r from-[#0047FF] to-[#002299] hover:from-[#003BD9] hover:to-[#001A80] text-white rounded-xl font-medium shadow-[0_4px_20px_-4px_rgba(0,71,255,0.5)] transition-all duration-300"
             >
               {isSaving ? (
                 <Loader2 className="w-4 h-4 animate-spin mr-2" />

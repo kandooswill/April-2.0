@@ -8,6 +8,8 @@ interface Profile {
   upi_vpa: string;
   gst_number: string;
   registered_address: string;
+  invoice_tc: string;
+  invoice_template: string;
 }
 
 interface AuthContextType {

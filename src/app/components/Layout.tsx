@@ -1,5 +1,5 @@
 import { Link, Outlet, useLocation } from "react-router";
-import { LayoutDashboard, Package, FileText, Settings, LogOut, Menu, X, Moon, Sun } from "lucide-react";
+import { LayoutDashboard, Package, FileText, Settings, LogOut, Menu, X, Moon, Sun, Users } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/app/context/AuthContext";
@@ -67,6 +67,7 @@ export function Layout() {
     { path: "/", label: "Dashboard", icon: LayoutDashboard },
     { path: "/inventory", label: "Inventory", icon: Package },
     { path: "/invoicing", label: "Invoicing", icon: FileText },
+    { path: "/vendors", label: "Vendors", icon: Users },
     { path: "/settings", label: "Settings", icon: Settings },
   ];
 

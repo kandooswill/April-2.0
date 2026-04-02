@@ -1,13 +1,15 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Search, Pencil, Trash2, Loader2, Users, Phone, Mail, MapPin, X } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2, Users, Phone, Mail, MapPin, AlertCircle } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Card, CardContent } from "./ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { useAuth } from "@/app/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
+import { getMissingRelationHelp, isMissingRelationError } from "@/lib/supabaseSchema";
 import { toast } from "sonner";
 
 interface Vendor {
@@ -29,6 +31,7 @@ export function Vendors() {
   const [editVendor, setEditVendor] = useState<Vendor | null>(null);
   const [deleteVendor, setDeleteVendor] = useState<Vendor | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [schemaError, setSchemaError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     name: "", phone: "", email: "", address: "", gst_number: "",
@@ -47,20 +50,35 @@ export function Vendors() {
       .order("name");
 
     if (error) {
-      toast.error("Failed to load vendors");
+      if (isMissingRelationError(error, "vendors")) {
+        setSchemaError(getMissingRelationHelp("Vendor management", "vendors"));
+        setVendors([]);
+      } else {
+        setSchemaError(null);
+        toast.error("Failed to load vendors");
+      }
     } else {
+      setSchemaError(null);
       setVendors(data || []);
     }
     setLoading(false);
   };
 
   const openAdd = () => {
+    if (schemaError) {
+      toast.error(schemaError);
+      return;
+    }
     setEditVendor(null);
     setForm({ name: "", phone: "", email: "", address: "", gst_number: "" });
     setIsDialogOpen(true);
   };
 
   const openEdit = (v: Vendor) => {
+    if (schemaError) {
+      toast.error(schemaError);
+      return;
+    }
     setEditVendor(v);
     setForm({
       name: v.name,
@@ -73,6 +91,10 @@ export function Vendors() {
   };
 
   const handleSave = async () => {
+    if (schemaError) {
+      toast.error(schemaError);
+      return;
+    }
     if (!form.name.trim()) {
       toast.error("Vendor name is required");
       return;
@@ -110,7 +132,13 @@ export function Vendors() {
       setIsDialogOpen(false);
       fetchVendors();
     } catch (err: any) {
-      toast.error(err.message || "Failed to save vendor");
+      if (isMissingRelationError(err, "vendors")) {
+        const message = getMissingRelationHelp("Vendor management", "vendors");
+        setSchemaError(message);
+        toast.error(message);
+      } else {
+        toast.error(err.message || "Failed to save vendor");
+      }
     } finally {
       setIsSaving(false);
     }
@@ -118,6 +146,10 @@ export function Vendors() {
 
   const handleDelete = async () => {
     if (!deleteVendor) return;
+    if (schemaError) {
+      toast.error(schemaError);
+      return;
+    }
     try {
       const { error } = await supabase
         .from("vendors")
@@ -128,7 +160,13 @@ export function Vendors() {
       setDeleteVendor(null);
       fetchVendors();
     } catch (err: any) {
-      toast.error(err.message || "Failed to delete vendor");
+      if (isMissingRelationError(err, "vendors")) {
+        const message = getMissingRelationHelp("Vendor management", "vendors");
+        setSchemaError(message);
+        toast.error(message);
+      } else {
+        toast.error(err.message || "Failed to delete vendor");
+      }
     }
   };
 
@@ -165,12 +203,23 @@ export function Vendors() {
           </div>
           <Button
             onClick={openAdd}
+            disabled={!!schemaError}
             className="h-10 rounded-xl bg-[#0047FF] hover:bg-[#003BD9] text-white font-medium shadow-[0_4px_16px_-2px_rgba(0,71,255,0.4)]"
           >
             <Plus className="w-4 h-4 mr-2" />
             Add Vendor
           </Button>
         </div>
+
+        {schemaError && (
+          <Alert className="mb-6 rounded-2xl border-red-200/70 bg-red-50 text-red-900 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-100">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Supabase migration required</AlertTitle>
+            <AlertDescription>
+              <p>{schemaError}</p>
+            </AlertDescription>
+          </Alert>
+        )}
 
         {/* Search */}
         <div className="relative mb-6">
@@ -179,6 +228,7 @@ export function Vendors() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search vendors..."
+            disabled={!!schemaError}
             className="pl-10 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
           />
         </div>
@@ -314,7 +364,7 @@ export function Vendors() {
             </div>
             <Button
               onClick={handleSave}
-              disabled={isSaving}
+              disabled={isSaving || !!schemaError}
               className="w-full h-11 bg-gradient-to-r from-[#0047FF] to-[#002299] hover:from-[#003BD9] hover:to-[#001A80] text-white rounded-xl font-medium shadow-[0_4px_16px_-2px_rgba(0,71,255,0.4)] transition-all"
             >
               {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}

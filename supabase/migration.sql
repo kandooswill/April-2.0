@@ -10,6 +10,9 @@ CREATE TABLE IF NOT EXISTS profiles (
   business_name TEXT DEFAULT '',
   upi_vpa TEXT DEFAULT '',
   gst_number TEXT DEFAULT '',
+  registered_address TEXT DEFAULT '',
+  invoice_tc TEXT DEFAULT '',
+  invoice_template TEXT DEFAULT 'classic',
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
@@ -79,11 +82,15 @@ CREATE TABLE IF NOT EXISTS invoices (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
   invoice_number TEXT NOT NULL,
+  transaction_id TEXT,
   client_name TEXT NOT NULL,
   client_phone TEXT DEFAULT '',
   subtotal NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  discount NUMERIC(12, 2) NOT NULL DEFAULT 0,
   gst NUMERIC(12, 2) NOT NULL DEFAULT 0,
   total NUMERIC(12, 2) NOT NULL DEFAULT 0,
+  remarks TEXT,
+  include_gst BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
@@ -141,7 +148,29 @@ CREATE POLICY "Users can delete own invoice items"
     )
   );
 
--- 5. Create indexes for performance
+-- 5. Vendors table
+CREATE TABLE IF NOT EXISTS vendors (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  phone TEXT DEFAULT '',
+  email TEXT DEFAULT '',
+  address TEXT DEFAULT '',
+  gst_number TEXT DEFAULT '',
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE vendors ENABLE ROW LEVEL SECURITY;
+
+CREATE POLICY "Users can manage own vendors"
+  ON vendors FOR ALL
+  USING (auth.uid() = user_id)
+  WITH CHECK (auth.uid() = user_id);
+
+-- 6. Create indexes for performance
 CREATE INDEX IF NOT EXISTS idx_inventory_user_id ON inventory(user_id);
 CREATE INDEX IF NOT EXISTS idx_invoices_user_id ON invoices(user_id);
+CREATE INDEX IF NOT EXISTS idx_invoices_transaction_id ON invoices(transaction_id);
 CREATE INDEX IF NOT EXISTS idx_invoice_items_invoice_id ON invoice_items(invoice_id);
+CREATE INDEX IF NOT EXISTS idx_vendors_user_id ON vendors(user_id);

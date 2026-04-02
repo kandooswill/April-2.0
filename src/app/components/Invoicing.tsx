@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Separator } from "./ui/separator";
 import { useAuth } from "@/app/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
+import { isMissingRelationError } from "@/lib/supabaseSchema";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -183,6 +184,7 @@ export function Invoicing() {
   // Vendors
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [showVendorPicker, setShowVendorPicker] = useState(false);
+  const [vendorsAvailable, setVendorsAvailable] = useState(true);
 
   // Inventory for quick-add
   const [inventoryItems, setInventoryItems] = useState<{ name: string; price: number }[]>([]);
@@ -216,11 +218,24 @@ export function Invoicing() {
   };
 
   const fetchVendors = async () => {
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from("vendors")
       .select("*")
       .eq("user_id", user!.id)
       .order("name");
+
+    if (error) {
+      if (isMissingRelationError(error, "vendors")) {
+        setVendors([]);
+        setVendorsAvailable(false);
+        setShowVendorPicker(false);
+      } else {
+        toast.error("Failed to load vendors");
+      }
+      return;
+    }
+
+    setVendorsAvailable(true);
     if (data) setVendors(data);
   };
 
@@ -572,7 +587,7 @@ export function Invoicing() {
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-bold flex items-center justify-between">
                     Client Details
-                    {vendors.length > 0 && (
+                    {vendorsAvailable && vendors.length > 0 && (
                       <button onClick={() => setShowVendorPicker(!showVendorPicker)} className="text-[11px] font-medium text-[#0047FF] dark:text-[#4D7FFF] hover:underline">
                         {showVendorPicker ? "Close" : "Select from Vendors"}
                       </button>

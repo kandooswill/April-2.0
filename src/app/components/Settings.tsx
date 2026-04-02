@@ -7,8 +7,10 @@ import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Button } from "./ui/button";
 import { Separator } from "./ui/separator";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { toast } from "sonner";
-import { Save, Building2, QrCode, FileText, Loader2, LayoutTemplate, Check } from "lucide-react";
+import { Save, Building2, QrCode, FileText, Loader2, LayoutTemplate, Check, AlertCircle } from "lucide-react";
+import { getMissingColumnsHelp, hasSchemaField, isMissingColumnError } from "@/lib/supabaseSchema";
 
 const TEMPLATES = [
   { id: "classic", name: "Classic", desc: "Clean & minimal" },
@@ -27,6 +29,15 @@ export function Settings() {
   const [invoiceTemplate, setInvoiceTemplate] = useState("classic");
   const [isSaving, setIsSaving] = useState(false);
 
+  const missingProfileColumns = profile
+    ? (["registered_address", "invoice_tc", "invoice_template"] as const).filter(
+        (field) => !hasSchemaField(profile, field),
+      )
+    : [];
+  const profileSchemaError = missingProfileColumns.length > 0
+    ? getMissingColumnsHelp("Advanced invoice settings", "profiles", [...missingProfileColumns])
+    : null;
+
   useEffect(() => {
     if (profile) {
       setBusinessName(profile.business_name || "");
@@ -41,25 +52,73 @@ export function Settings() {
   const handleSave = async () => {
     if (!user) return;
     setIsSaving(true);
+
+    const basicProfileUpdate = {
+      business_name: businessName,
+      upi_vpa: upiVpa,
+      gst_number: gstNumber,
+      updated_at: new Date().toISOString(),
+    };
+    const fullProfileUpdate = profileSchemaError
+      ? basicProfileUpdate
+      : {
+          ...basicProfileUpdate,
+          registered_address: registeredAddress,
+          invoice_tc: invoiceTc,
+          invoice_template: invoiceTemplate,
+        };
+
     try {
       const { error } = await supabase
         .from("profiles")
-        .update({
-          business_name: businessName,
-          registered_address: registeredAddress,
-          upi_vpa: upiVpa,
-          gst_number: gstNumber,
-          invoice_tc: invoiceTc,
-          invoice_template: invoiceTemplate,
-          updated_at: new Date().toISOString(),
-        })
+        .update(fullProfileUpdate)
         .eq("id", user.id);
 
-      if (error) throw error;
+      if (error) {
+        if (
+          isMissingColumnError(error, "profiles", "registered_address") ||
+          isMissingColumnError(error, "profiles", "invoice_tc") ||
+          isMissingColumnError(error, "profiles", "invoice_template")
+        ) {
+          const fallback = await supabase
+            .from("profiles")
+            .update(basicProfileUpdate)
+            .eq("id", user.id);
+
+          if (fallback.error) {
+            throw fallback.error;
+          }
+
+          await refreshProfile();
+          toast.success("Basic settings saved. Run the latest schema sync to unlock advanced invoice settings.");
+          return;
+        }
+
+        throw error;
+      }
+
       await refreshProfile();
-      toast.success("Settings saved successfully");
+      toast.success(
+        profileSchemaError
+          ? "Basic settings saved. Run the latest schema sync to unlock advanced invoice settings."
+          : "Settings saved successfully",
+      );
     } catch (err: any) {
-      toast.error(err.message || "Failed to save settings");
+      if (
+        isMissingColumnError(err, "profiles", "registered_address") ||
+        isMissingColumnError(err, "profiles", "invoice_tc") ||
+        isMissingColumnError(err, "profiles", "invoice_template")
+      ) {
+        toast.error(
+          getMissingColumnsHelp("Advanced invoice settings", "profiles", [
+            "registered_address",
+            "invoice_tc",
+            "invoice_template",
+          ]),
+        );
+      } else {
+        toast.error(err.message || "Failed to save settings");
+      }
     } finally {
       setIsSaving(false);
     }
@@ -76,6 +135,17 @@ export function Settings() {
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">Settings</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Configure your business profile and payment details</p>
         </div>
+
+        {profileSchemaError && (
+          <Alert className="mb-6 rounded-2xl border-amber-200/70 bg-amber-50 text-amber-950 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>Schema sync needed for advanced invoice settings</AlertTitle>
+            <AlertDescription>
+              <p>{profileSchemaError}</p>
+              <p>Business name, UPI, and GST can still be saved right now.</p>
+            </AlertDescription>
+          </Alert>
+        )}
 
         <div className="space-y-6">
           {/* Business Profile */}
@@ -107,9 +177,10 @@ export function Settings() {
                   id="registeredAddress"
                   value={registeredAddress}
                   onChange={(e) => setRegisteredAddress(e.target.value)}
+                  disabled={!!profileSchemaError}
                   placeholder="Full business address"
                   rows={3}
-                  className="mt-1.5 w-full rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all resize-none"
+                  className="mt-1.5 w-full rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all resize-none disabled:cursor-not-allowed disabled:opacity-60"
                 />
               </div>
               <div>
@@ -191,11 +262,12 @@ export function Settings() {
                   <button
                     key={t.id}
                     onClick={() => setInvoiceTemplate(t.id)}
+                    disabled={!!profileSchemaError}
                     className={`relative p-4 rounded-xl border-2 text-left transition-all duration-200 ${
                       invoiceTemplate === t.id
                         ? "border-[#0047FF] dark:border-[#4D7FFF] bg-[#0047FF]/[0.04] dark:bg-[#4D7FFF]/[0.06]"
                         : "border-gray-200/60 dark:border-white/[0.06] hover:border-gray-300 dark:hover:border-white/[0.12]"
-                    }`}
+                    } ${profileSchemaError ? "cursor-not-allowed opacity-60" : ""}`}
                   >
                     {invoiceTemplate === t.id && (
                       <div className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[#0047FF] dark:bg-[#4D7FFF] flex items-center justify-center">
@@ -227,9 +299,10 @@ export function Settings() {
                   id="invoiceTc"
                   value={invoiceTc}
                   onChange={(e) => setInvoiceTc(e.target.value)}
+                  disabled={!!profileSchemaError}
                   placeholder="Goods once sold will not be taken back or exchanged.&#10;All disputes subject to local jurisdiction only."
                   rows={4}
-                  className="mt-1.5 w-full rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all resize-none"
+                  className="mt-1.5 w-full rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all resize-none disabled:cursor-not-allowed disabled:opacity-60"
                 />
                 <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-2">
                   These terms will appear at the bottom of every generated invoice.

@@ -9,7 +9,7 @@ import { Button } from "./ui/button";
 import { Separator } from "./ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { toast } from "sonner";
-import { Save, Building2, QrCode, FileText, Loader2, LayoutTemplate, Check, AlertCircle } from "lucide-react";
+import { Save, Building2, QrCode, FileText, Loader2, LayoutTemplate, Check, AlertCircle, X } from "lucide-react";
 import { getMissingColumnsHelp, hasSchemaField, isMissingColumnError } from "@/lib/supabaseSchema";
 
 const TEMPLATES = [
@@ -28,6 +28,7 @@ export function Settings() {
   const [invoiceTc, setInvoiceTc] = useState("");
   const [invoiceTemplate, setInvoiceTemplate] = useState("classic");
   const [isSaving, setIsSaving] = useState(false);
+  const [dismissedProfileSchemaError, setDismissedProfileSchemaError] = useState<string | null>(null);
 
   const missingProfileColumns = profile
     ? (["registered_address", "invoice_tc", "invoice_template"] as const).filter(
@@ -36,6 +37,9 @@ export function Settings() {
     : [];
   const profileSchemaError = missingProfileColumns.length > 0
     ? getMissingColumnsHelp("Advanced invoice settings", "profiles", [...missingProfileColumns])
+    : null;
+  const visibleProfileSchemaError = profileSchemaError && dismissedProfileSchemaError !== profileSchemaError
+    ? profileSchemaError
     : null;
 
   useEffect(() => {
@@ -136,12 +140,22 @@ export function Settings() {
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Configure your business profile and payment details</p>
         </div>
 
-        {profileSchemaError && (
+        {visibleProfileSchemaError && (
           <Alert className="mb-6 rounded-2xl border-amber-200/70 bg-amber-50 text-amber-950 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
             <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Schema sync needed for advanced invoice settings</AlertTitle>
+            <AlertTitle className="flex items-center justify-between gap-3">
+              <span>Schema sync needed for advanced invoice settings</span>
+              <button
+                type="button"
+                onClick={() => setDismissedProfileSchemaError(visibleProfileSchemaError)}
+                className="rounded-md p-1 opacity-80 transition hover:opacity-100 hover:bg-amber-500/10"
+                aria-label="Dismiss error"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </AlertTitle>
             <AlertDescription>
-              <p>{profileSchemaError}</p>
+              <p>{visibleProfileSchemaError}</p>
               <p>Business name, UPI, and GST can still be saved right now.</p>
             </AlertDescription>
           </Alert>

@@ -215,6 +215,7 @@ export function Invoicing() {
   const [historyFilter, setHistoryFilter] = useState<"all" | "gst" | "nogst">("all");
   const [deleteConfirm, setDeleteConfirm] = useState<SavedInvoice | null>(null);
   const [invoiceSchemaNotice, setInvoiceSchemaNotice] = useState<string | null>(null);
+  const [dismissedInvoiceSchemaNotice, setDismissedInvoiceSchemaNotice] = useState<string | null>(null);
 
   // Vendors
   const [vendors, setVendors] = useState<Vendor[]>([]);
@@ -565,6 +566,9 @@ export function Invoicing() {
     if (historyFilter === "nogst") return pastInvoices.filter((i) => !i.include_gst);
     return pastInvoices;
   };
+  const visibleInvoiceSchemaNotice = invoiceSchemaNotice && dismissedInvoiceSchemaNotice !== invoiceSchemaNotice
+    ? invoiceSchemaNotice
+    : null;
 
   const selectVendor = (v: Vendor) => {
     setClientName(v.name);
@@ -632,12 +636,22 @@ export function Invoicing() {
           </div>
         </div>
 
-        {invoiceSchemaNotice && (
+        {visibleInvoiceSchemaNotice && (
           <Alert className="mb-6 rounded-2xl border-amber-200/70 bg-amber-50 text-amber-950 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
             <FileText className="h-4 w-4" />
-            <AlertTitle>Schema sync needed for full invoice metadata</AlertTitle>
+            <AlertTitle className="flex items-center justify-between gap-3">
+              <span>Schema sync needed for full invoice metadata</span>
+              <button
+                type="button"
+                onClick={() => setDismissedInvoiceSchemaNotice(visibleInvoiceSchemaNotice)}
+                className="rounded-md p-1 opacity-80 transition hover:opacity-100 hover:bg-amber-500/10"
+                aria-label="Dismiss error"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </AlertTitle>
             <AlertDescription>
-              <p>{invoiceSchemaNotice}</p>
+              <p>{visibleInvoiceSchemaNotice}</p>
               <p>Invoice creation still works, but older databases will not save discount, remarks, transaction ID, or GST-toggle metadata until the SQL sync is run.</p>
             </AlertDescription>
           </Alert>

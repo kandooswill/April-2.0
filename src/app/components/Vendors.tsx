@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Plus, Search, Pencil, Trash2, Loader2, Users, Phone, Mail, MapPin, AlertCircle } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, Loader2, Users, Phone, Mail, MapPin, AlertCircle, X } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -32,6 +32,7 @@ export function Vendors() {
   const [deleteVendor, setDeleteVendor] = useState<Vendor | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [schemaError, setSchemaError] = useState<string | null>(null);
+  const [dismissedSchemaError, setDismissedSchemaError] = useState<string | null>(null);
 
   const [form, setForm] = useState({
     name: "", phone: "", email: "", address: "", gst_number: "",
@@ -40,6 +41,10 @@ export function Vendors() {
   useEffect(() => {
     if (user) fetchVendors();
   }, [user]);
+
+  const visibleSchemaError = schemaError && dismissedSchemaError !== schemaError
+    ? schemaError
+    : null;
 
   const fetchVendors = async () => {
     setLoading(true);
@@ -211,12 +216,22 @@ export function Vendors() {
           </Button>
         </div>
 
-        {schemaError && (
+        {visibleSchemaError && (
           <Alert className="mb-6 rounded-2xl border-red-200/70 bg-red-50 text-red-900 dark:border-red-500/20 dark:bg-red-500/10 dark:text-red-100">
             <AlertCircle className="h-4 w-4" />
-            <AlertTitle>Supabase migration required</AlertTitle>
+            <AlertTitle className="flex items-center justify-between gap-3">
+              <span>Supabase migration required</span>
+              <button
+                type="button"
+                onClick={() => setDismissedSchemaError(visibleSchemaError)}
+                className="rounded-md p-1 opacity-80 transition hover:opacity-100 hover:bg-red-500/10"
+                aria-label="Dismiss error"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </AlertTitle>
             <AlertDescription>
-              <p>{schemaError}</p>
+              <p>{visibleSchemaError}</p>
             </AlertDescription>
           </Alert>
         )}

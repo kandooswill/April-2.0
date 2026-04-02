@@ -8,9 +8,10 @@ import { Label } from "./ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { Separator } from "./ui/separator";
+import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { useAuth } from "@/app/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
-import { isMissingRelationError } from "@/lib/supabaseSchema";
+import { getMissingColumnsHelp, hasSchemaField, isMissingColumnError, isMissingRelationError } from "@/lib/supabaseSchema";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -45,6 +46,39 @@ interface Vendor {
   email: string;
   address: string;
   gst_number: string;
+}
+
+const OPTIONAL_INVOICE_COLUMNS = ["transaction_id", "remarks", "discount", "include_gst"] as const;
+
+function normalizeInvoiceRecord(invoice: Partial<SavedInvoice> & Record<string, any>): SavedInvoice {
+  const gstAmount = Number(invoice.gst || 0);
+
+  return {
+    id: String(invoice.id || ""),
+    invoice_number: String(invoice.invoice_number || ""),
+    transaction_id: String(invoice.transaction_id || ""),
+    client_name: String(invoice.client_name || ""),
+    client_phone: String(invoice.client_phone || ""),
+    subtotal: Number(invoice.subtotal || 0),
+    discount: Number(invoice.discount || 0),
+    gst: gstAmount,
+    total: Number(invoice.total || 0),
+    remarks: String(invoice.remarks || ""),
+    include_gst: typeof invoice.include_gst === "boolean" ? invoice.include_gst : gstAmount > 0,
+    created_at: String(invoice.created_at || new Date().toISOString()),
+  };
+}
+
+function getInvoiceSchemaHelp(columns = [...OPTIONAL_INVOICE_COLUMNS]) {
+  return getMissingColumnsHelp("Advanced invoice fields", "invoices", columns);
+}
+
+function getMissingInvoiceColumns(invoice: unknown) {
+  return OPTIONAL_INVOICE_COLUMNS.filter((column) => !hasSchemaField(invoice, column));
+}
+
+function isMissingInvoiceColumnError(error: unknown) {
+  return OPTIONAL_INVOICE_COLUMNS.some((column) => isMissingColumnError(error, "invoices", column));
 }
 
 // ─── PDF HELPERS ─────────────────────────────────────────────
@@ -180,6 +214,7 @@ export function Invoicing() {
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<"all" | "gst" | "nogst">("all");
   const [deleteConfirm, setDeleteConfirm] = useState<SavedInvoice | null>(null);
+  const [invoiceSchemaNotice, setInvoiceSchemaNotice] = useState<string | null>(null);
 
   // Vendors
   const [vendors, setVendors] = useState<Vendor[]>([]);
@@ -213,7 +248,11 @@ export function Invoicing() {
       .select("*")
       .eq("user_id", user!.id)
       .order("created_at", { ascending: false });
-    if (data) setPastInvoices(data);
+    if (data) {
+      const missingColumns = data.length > 0 ? getMissingInvoiceColumns(data[0]) : [];
+      setInvoiceSchemaNotice(missingColumns.length > 0 ? getInvoiceSchemaHelp(missingColumns) : null);
+      setPastInvoices(data.map(normalizeInvoiceRecord));
+    }
     setLoadingHistory(false);
   };
 
@@ -272,21 +311,47 @@ export function Invoicing() {
     try {
       const txnId = `TXN-${crypto.randomUUID().split("-")[0].toUpperCase()}`;
       const invoiceNumber = `INV-${Date.now().toString(36).toUpperCase()}`;
+      let usedLegacyInvoiceSchema = false;
+      const modernInvoicePayload = {
+        client_name: clientName,
+        client_phone: clientPhone,
+        remarks: remarks || null,
+        discount: discountAmount,
+        include_gst: includeGst,
+        subtotal,
+        gst,
+        total,
+      };
+      const legacyInvoicePayload = {
+        client_name: clientName,
+        client_phone: clientPhone,
+        subtotal,
+        gst,
+        total,
+      };
 
       if (editingInvoiceId) {
         // Update existing invoice
         const { error: updErr } = await supabase
           .from("invoices")
-          .update({
-            client_name: clientName,
-            client_phone: clientPhone,
-            remarks: remarks || null,
-            discount: discountAmount,
-            include_gst: includeGst,
-            subtotal, gst, total,
-          })
+          .update(modernInvoicePayload)
           .eq("id", editingInvoiceId);
-        if (updErr) throw updErr;
+        if (updErr) {
+          if (isMissingInvoiceColumnError(updErr)) {
+            const { error: legacyUpdErr } = await supabase
+              .from("invoices")
+              .update(legacyInvoicePayload)
+              .eq("id", editingInvoiceId);
+
+            if (legacyUpdErr) throw legacyUpdErr;
+            usedLegacyInvoiceSchema = true;
+            setInvoiceSchemaNotice(getInvoiceSchemaHelp());
+          } else {
+            throw updErr;
+          }
+        } else {
+          setInvoiceSchemaNotice(null);
+        }
 
         // Replace items
         await supabase.from("invoice_items").delete().eq("invoice_id", editingInvoiceId);
@@ -302,11 +367,20 @@ export function Invoicing() {
         const { data: updated } = await supabase
           .from("invoices").select("*").eq("id", editingInvoiceId).single();
         if (updated) {
-          setGeneratedInvoice(updated);
+          setGeneratedInvoice(normalizeInvoiceRecord({
+            ...updated,
+            remarks,
+            discount: discountAmount,
+            include_gst: includeGst,
+          }));
           setGeneratedItems(items);
           setShowInvoice(true);
         }
-        toast.success("Invoice updated!");
+        toast.success(
+          usedLegacyInvoiceSchema
+            ? "Invoice updated. Run the schema sync to save GST/discount/remarks metadata too."
+            : "Invoice updated!",
+        );
         setEditingInvoiceId(null);
       } else {
         // Create new invoice
@@ -316,19 +390,38 @@ export function Invoicing() {
             user_id: user!.id,
             invoice_number: invoiceNumber,
             transaction_id: txnId,
-            client_name: clientName,
-            client_phone: clientPhone,
-            remarks: remarks || null,
-            discount: discountAmount,
-            include_gst: includeGst,
-            subtotal, gst, total,
+            ...modernInvoicePayload,
           })
           .select()
           .single();
-        if (invoiceError) throw invoiceError;
+        let savedInvoice = invoiceData;
+
+        if (invoiceError) {
+          if (isMissingInvoiceColumnError(invoiceError)) {
+            const { data: legacyInvoiceData, error: legacyInvoiceError } = await supabase
+              .from("invoices")
+              .insert({
+                user_id: user!.id,
+                invoice_number: invoiceNumber,
+                ...legacyInvoicePayload,
+              })
+              .select()
+              .single();
+
+            if (legacyInvoiceError) throw legacyInvoiceError;
+
+            savedInvoice = legacyInvoiceData;
+            usedLegacyInvoiceSchema = true;
+            setInvoiceSchemaNotice(getInvoiceSchemaHelp());
+          } else {
+            throw invoiceError;
+          }
+        } else {
+          setInvoiceSchemaNotice(null);
+        }
 
         const itemsToInsert = items.map((item) => ({
-          invoice_id: invoiceData.id,
+          invoice_id: savedInvoice.id,
           name: item.name,
           quantity: item.quantity,
           rate: item.rate,
@@ -352,10 +445,20 @@ export function Invoicing() {
           }
         }
 
-        setGeneratedInvoice(invoiceData);
+        setGeneratedInvoice(normalizeInvoiceRecord({
+          ...savedInvoice,
+          transaction_id: txnId,
+          remarks,
+          discount: discountAmount,
+          include_gst: includeGst,
+        }));
         setGeneratedItems(items);
         setShowInvoice(true);
-        toast.success("Invoice saved & stock updated!");
+        toast.success(
+          usedLegacyInvoiceSchema
+            ? "Invoice saved. Run the schema sync to store GST/discount/remarks metadata too."
+            : "Invoice saved & stock updated!",
+        );
       }
       fetchPastInvoices();
     } catch (err: any) {
@@ -528,6 +631,17 @@ export function Invoicing() {
             </Button>
           </div>
         </div>
+
+        {invoiceSchemaNotice && (
+          <Alert className="mb-6 rounded-2xl border-amber-200/70 bg-amber-50 text-amber-950 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-100">
+            <FileText className="h-4 w-4" />
+            <AlertTitle>Schema sync needed for full invoice metadata</AlertTitle>
+            <AlertDescription>
+              <p>{invoiceSchemaNotice}</p>
+              <p>Invoice creation still works, but older databases will not save discount, remarks, transaction ID, or GST-toggle metadata until the SQL sync is run.</p>
+            </AlertDescription>
+          </Alert>
+        )}
 
         {view === "history" ? (
           <div className="space-y-4">

@@ -33,6 +33,16 @@ interface OrderRecord {
   date: string;
 }
 
+function normalizeInvoiceRecord(invoice: Record<string, any>) {
+  return {
+    id: String(invoice.id || ""),
+    invoice_number: String(invoice.invoice_number || ""),
+    transaction_id: String(invoice.transaction_id || ""),
+    client_name: String(invoice.client_name || ""),
+    created_at: String(invoice.created_at || ""),
+  };
+}
+
 export function Inventory() {
   const { user } = useAuth();
   const [view, setView] = useState<"stock" | "orders">("stock");
@@ -83,7 +93,7 @@ export function Inventory() {
       // Get all invoices for this user
       const { data: invoices } = await supabase
         .from("invoices")
-        .select("id, invoice_number, transaction_id, client_name, created_at")
+        .select("*")
         .eq("user_id", user!.id)
         .order("created_at", { ascending: false });
 
@@ -94,14 +104,15 @@ export function Inventory() {
       }
 
       // Get all invoice items
+      const normalizedInvoices = invoices.map(normalizeInvoiceRecord);
       const { data: items } = await supabase
         .from("invoice_items")
         .select("*")
-        .in("invoice_id", invoices.map((i) => i.id));
+        .in("invoice_id", normalizedInvoices.map((i) => i.id));
 
       if (items) {
         const records: OrderRecord[] = items.map((item: any) => {
-          const inv = invoices.find((i) => i.id === item.invoice_id);
+          const inv = normalizedInvoices.find((i) => i.id === item.invoice_id);
           return {
             id: item.id,
             item_name: item.name,

@@ -13,6 +13,7 @@ import { supabase } from "@/lib/supabaseClient";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
+import { ClassicTemplate, ModernTemplate, CompactTemplate, FormalTemplate } from "./InvoiceTemplates";
 
 interface InvoiceItem {
   id: string;
@@ -466,9 +467,6 @@ export function Invoicing() {
 
   // ─── INVOICE TEMPLATE RENDERERS ────────────────────────────
   const templateId = profile?.invoice_template || "classic";
-
-  // Lazy-import template components
-  const { ClassicTemplate, ModernTemplate, CompactTemplate, FormalTemplate } = require("./InvoiceTemplates");
 
   const templateProps = generatedInvoice ? {
     invoice: generatedInvoice,

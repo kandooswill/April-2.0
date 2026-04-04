@@ -8,9 +8,11 @@ import { Label } from "./ui/label";
 import { Button } from "./ui/button";
 import { Separator } from "./ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { toast } from "sonner";
-import { Save, Building2, QrCode, FileText, Loader2, LayoutTemplate, Check, AlertCircle, X } from "lucide-react";
+import { Save, Building2, QrCode, FileText, Loader2, LayoutTemplate, Check, AlertCircle, X, Eye } from "lucide-react";
 import { getMissingColumnsHelp, hasSchemaField, isMissingColumnError } from "@/lib/supabaseSchema";
+import { ClassicTemplate, ModernTemplate, CompactTemplate, FormalTemplate } from "./InvoiceTemplates";
 
 const TEMPLATES = [
   { id: "classic", name: "Classic", desc: "Clean & minimal" },
@@ -29,6 +31,48 @@ export function Settings() {
   const [invoiceTemplate, setInvoiceTemplate] = useState("classic");
   const [isSaving, setIsSaving] = useState(false);
   const [dismissedProfileSchemaError, setDismissedProfileSchemaError] = useState<string | null>(null);
+  const [previewTemplate, setPreviewTemplate] = useState<string | null>(null);
+
+  // Sample invoice data for preview
+  const sampleInvoice = {
+    invoice_number: "INV-SAMPLE",
+    transaction_id: "TXN-A1B2C3D4",
+    client_name: "Acme Corporation",
+    client_phone: "+91 98765 43210",
+    subtotal: 15000,
+    discount: 1500,
+    gst: 2430,
+    total: 15930,
+    remarks: "Thank you for your business!",
+    include_gst: true,
+    created_at: new Date().toISOString(),
+  };
+  const sampleItems = [
+    { id: "1", name: "Website Design", quantity: 1, rate: 8000 },
+    { id: "2", name: "Logo Package", quantity: 2, rate: 2500 },
+    { id: "3", name: "Brand Guidelines", quantity: 1, rate: 2000 },
+  ];
+  const sampleProfile = {
+    business_name: businessName || "April.ink Studio",
+    upi_vpa: upiVpa || "studio@upi",
+    gst_number: gstNumber || "22AAAAA0000A1Z5",
+    registered_address: registeredAddress || "123 Business Lane, Mumbai 400001",
+    invoice_tc: invoiceTc || "Goods once sold will not be taken back or exchanged.",
+  };
+  const sampleUpiString = sampleProfile.upi_vpa
+    ? `upi://pay?pa=${encodeURIComponent(sampleProfile.upi_vpa)}&pn=${encodeURIComponent(sampleProfile.business_name)}&am=${sampleInvoice.total}&cu=INR&tn=Invoice ${sampleInvoice.invoice_number}`
+    : "";
+  const formatDate = (d: string) => new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "long", year: "numeric" });
+
+  const renderPreviewTemplate = (templateId: string) => {
+    const props = { invoice: sampleInvoice, items: sampleItems, profile: sampleProfile, upiString: sampleUpiString, formatDate };
+    switch (templateId) {
+      case "modern": return <ModernTemplate {...props} />;
+      case "compact": return <CompactTemplate {...props} />;
+      case "formal": return <FormalTemplate {...props} />;
+      default: return <ClassicTemplate {...props} />;
+    }
+  };
 
   const missingProfileColumns = profile
     ? (["registered_address", "invoice_tc", "invoice_template"] as const).filter(
@@ -290,6 +334,13 @@ export function Settings() {
                     )}
                     <p className="text-sm font-semibold text-gray-900 dark:text-white">{t.name}</p>
                     <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">{t.desc}</p>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setPreviewTemplate(t.id); }}
+                      className="mt-2 flex items-center gap-1 text-[11px] font-medium text-[#0047FF] dark:text-[#4D7FFF] hover:underline"
+                    >
+                      <Eye className="w-3 h-3" /> Preview
+                    </button>
                   </button>
                 ))}
               </div>
@@ -344,6 +395,33 @@ export function Settings() {
           </motion.div>
         </div>
       </motion.div>
+      {/* Template Preview Dialog */}
+      <Dialog open={!!previewTemplate} onOpenChange={() => setPreviewTemplate(null)}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-0 rounded-2xl border-0 shadow-[0_32px_80px_-12px_rgba(0,0,0,0.15)] dark:shadow-[0_32px_80px_-12px_rgba(0,0,0,0.6)]">
+          <DialogHeader className="sr-only"><DialogTitle>Template Preview</DialogTitle><DialogDescription>Preview of the selected invoice template</DialogDescription></DialogHeader>
+          {previewTemplate && (
+            <>
+              <div className="px-6 pt-4 pb-2 flex items-center justify-between border-b border-gray-200/40 dark:border-white/[0.06] bg-white/50 dark:bg-white/[0.02]">
+                <div>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">
+                    {TEMPLATES.find(t => t.id === previewTemplate)?.name} Template
+                  </p>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">Sample invoice preview</p>
+                </div>
+                <Button
+                  onClick={() => { setInvoiceTemplate(previewTemplate); setPreviewTemplate(null); toast.success(`Template set to ${TEMPLATES.find(t => t.id === previewTemplate)?.name}`); }}
+                  className="h-9 rounded-xl bg-[#0047FF] hover:bg-[#003BD9] text-white text-xs font-medium shadow-[0_2px_8px_-2px_rgba(0,71,255,0.4)]"
+                >
+                  <Check className="w-3.5 h-3.5 mr-1.5" /> Use This Template
+                </Button>
+              </div>
+              <div className="scale-[0.85] origin-top">
+                {renderPreviewTemplate(previewTemplate)}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

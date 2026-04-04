@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
-import { Search, Plus, Package, Pencil, Trash2, Loader2, History, ArrowLeft, ArrowDownRight, FileText } from "lucide-react";
+import { Search, Plus, Package, Pencil, Trash2, Loader2, History, ArrowLeft, ArrowDownRight, FileText, CalendarDays, ChevronDown, X } from "lucide-react";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
@@ -59,6 +59,16 @@ export function Inventory() {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [orderSearch, setOrderSearch] = useState("");
+
+  // Date filters for order history
+  const [dateFilter, setDateFilter] = useState<"all" | "month" | "custom">("all");
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  });
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+  const [showDateFilters, setShowDateFilters] = useState(false);
 
   const [form, setForm] = useState({
     name: "", sku: "", price: "", stock: "", category: "",
@@ -235,12 +245,41 @@ export function Inventory() {
     return matchesSearch && matchesFilter;
   });
 
-  const filteredOrders = orders.filter((o) =>
-    o.item_name.toLowerCase().includes(orderSearch.toLowerCase()) ||
-    o.client_name.toLowerCase().includes(orderSearch.toLowerCase()) ||
-    o.invoice_number.toLowerCase().includes(orderSearch.toLowerCase()) ||
-    (o.transaction_id && o.transaction_id.toLowerCase().includes(orderSearch.toLowerCase()))
-  );
+  // Generate last 6 months for quick-select
+  const monthOptions = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date();
+    d.setMonth(d.getMonth() - i);
+    return {
+      value: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`,
+      label: d.toLocaleDateString("en-IN", { month: "short", year: "numeric" }),
+    };
+  });
+
+  const filteredOrders = orders.filter((o) => {
+    // Text search
+    const matchesSearch =
+      o.item_name.toLowerCase().includes(orderSearch.toLowerCase()) ||
+      o.client_name.toLowerCase().includes(orderSearch.toLowerCase()) ||
+      o.invoice_number.toLowerCase().includes(orderSearch.toLowerCase()) ||
+      (o.transaction_id && o.transaction_id.toLowerCase().includes(orderSearch.toLowerCase()));
+    if (!matchesSearch) return false;
+
+    // Date filter
+    if (dateFilter === "month" && selectedMonth) {
+      const [y, m] = selectedMonth.split("-").map(Number);
+      const orderDate = new Date(o.date);
+      if (orderDate.getFullYear() !== y || orderDate.getMonth() + 1 !== m) return false;
+    } else if (dateFilter === "custom") {
+      const orderDate = new Date(o.date);
+      if (customStart && orderDate < new Date(customStart)) return false;
+      if (customEnd) {
+        const end = new Date(customEnd);
+        end.setHours(23, 59, 59, 999);
+        if (orderDate > end) return false;
+      }
+    }
+    return true;
+  });
 
   if (loading) {
     return (
@@ -287,15 +326,126 @@ export function Inventory() {
         {view === "orders" ? (
           /* ─── ORDER HISTORY ─────────────────────── */
           <>
-            <div className="relative mb-6">
-              <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-              <Input
-                placeholder="Search by item, client, invoice, or transaction ID..."
-                value={orderSearch}
-                onChange={(e) => setOrderSearch(e.target.value)}
-                className="pl-10 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
-              />
+            {/* Search + Date Filter Toggle */}
+            <div className="flex flex-col md:flex-row gap-3 mb-4">
+              <div className="relative flex-1">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                <Input
+                  placeholder="Search by item, client, invoice, or transaction ID..."
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  className="pl-10 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
+                />
+              </div>
+              <Button
+                variant="ghost"
+                onClick={() => setShowDateFilters(!showDateFilters)}
+                className={`rounded-xl text-sm h-11 px-4 flex-shrink-0 ${
+                  dateFilter !== "all"
+                    ? "bg-[#0047FF]/[0.08] dark:bg-[#4D7FFF]/[0.1] text-[#0047FF] dark:text-[#4D7FFF] border border-[#0047FF]/20 dark:border-[#4D7FFF]/20"
+                    : "bg-gray-100/80 dark:bg-white/[0.04] hover:bg-gray-200/80 dark:hover:bg-white/[0.08]"
+                }`}
+              >
+                <CalendarDays className="w-4 h-4 mr-2" />
+                {dateFilter === "all" ? "Filter by Date" : dateFilter === "month" ? monthOptions.find(m => m.value === selectedMonth)?.label || "Month" : "Custom Range"}
+                <ChevronDown className={`w-3.5 h-3.5 ml-1.5 transition-transform ${showDateFilters ? "rotate-180" : ""}`} />
+              </Button>
             </div>
+
+            {/* Date Filter Panel */}
+            <AnimatePresence>
+              {showDateFilters && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: "auto" }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden mb-4"
+                >
+                  <Card className="glass-card air-shadow border-0 rounded-2xl">
+                    <CardContent className="p-4 space-y-4">
+                      {/* Filter type selector */}
+                      <div className="flex bg-gray-100/80 dark:bg-white/[0.04] rounded-xl p-0.5 w-fit">
+                        {(["all", "month", "custom"] as const).map((f) => (
+                          <button
+                            key={f}
+                            onClick={() => setDateFilter(f)}
+                            className={`px-4 py-1.5 text-xs font-medium rounded-lg transition-colors ${
+                              dateFilter === f
+                                ? "bg-white dark:bg-white/[0.1] text-gray-900 dark:text-white shadow-sm"
+                                : "text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                            }`}
+                          >
+                            {f === "all" ? "All Time" : f === "month" ? "Monthly" : "Date Range"}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Monthly quick-select */}
+                      {dateFilter === "month" && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -5 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="flex flex-wrap gap-2"
+                        >
+                          {monthOptions.map((m) => (
+                            <button
+                              key={m.value}
+                              onClick={() => setSelectedMonth(m.value)}
+                              className={`px-3.5 py-2 text-xs font-medium rounded-xl transition-all duration-200 ${
+                                selectedMonth === m.value
+                                  ? "bg-[#0047FF] dark:bg-[#4D7FFF] text-white shadow-[0_2px_8px_-2px_rgba(0,71,255,0.4)]"
+                                  : "bg-gray-50/80 dark:bg-white/[0.03] text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-white/[0.06] border border-gray-200/40 dark:border-white/[0.06]"
+                              }`}
+                            >
+                              {m.label}
+                            </button>
+                          ))}
+                        </motion.div>
+                      )}
+
+                      {/* Custom date range */}
+                      {dateFilter === "custom" && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -5 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="flex flex-wrap items-end gap-3"
+                        >
+                          <div>
+                            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 block mb-1.5">From</label>
+                            <Input
+                              type="date"
+                              value={customStart}
+                              onChange={(e) => setCustomStart(e.target.value)}
+                              className="h-10 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] text-sm w-40"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500 block mb-1.5">To</label>
+                            <Input
+                              type="date"
+                              value={customEnd}
+                              onChange={(e) => setCustomEnd(e.target.value)}
+                              className="h-10 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] text-sm w-40"
+                            />
+                          </div>
+                          {(customStart || customEnd) && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => { setCustomStart(""); setCustomEnd(""); }}
+                              className="h-10 rounded-xl text-xs text-gray-500 hover:text-red-500"
+                            >
+                              <X className="w-3.5 h-3.5 mr-1" /> Clear
+                            </Button>
+                          )}
+                        </motion.div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {loadingOrders ? (
               [...Array(4)].map((_, i) => (
@@ -311,12 +461,12 @@ export function Inventory() {
             ) : (
               <div className="space-y-3">
                 {/* Summary stats */}
-                <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-6">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
                   <Card className="glass-card air-shadow border-0 rounded-2xl">
                     <CardContent className="p-4 text-center">
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">Total Orders</p>
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">Orders</p>
                       <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-                        {new Set(orders.map(o => o.invoice_number)).size}
+                        {new Set(filteredOrders.map(o => o.invoice_number)).size}
                       </p>
                     </CardContent>
                   </Card>
@@ -324,15 +474,23 @@ export function Inventory() {
                     <CardContent className="p-4 text-center">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">Units Sold</p>
                       <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-                        {orders.reduce((sum, o) => sum + o.quantity, 0)}
+                        {filteredOrders.reduce((sum, o) => sum + o.quantity, 0)}
                       </p>
                     </CardContent>
                   </Card>
-                  <Card className="glass-card air-shadow border-0 rounded-2xl hidden md:block">
+                  <Card className="glass-card air-shadow border-0 rounded-2xl">
                     <CardContent className="p-4 text-center">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">Revenue</p>
                       <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-                        ₹{orders.reduce((sum, o) => sum + o.amount, 0).toLocaleString("en-IN")}
+                        ₹{filteredOrders.reduce((sum, o) => sum + o.amount, 0).toLocaleString("en-IN")}
+                      </p>
+                    </CardContent>
+                  </Card>
+                  <Card className="glass-card air-shadow border-0 rounded-2xl">
+                    <CardContent className="p-4 text-center">
+                      <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">Items</p>
+                      <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
+                        {new Set(filteredOrders.map(o => o.item_name)).size}
                       </p>
                     </CardContent>
                   </Card>

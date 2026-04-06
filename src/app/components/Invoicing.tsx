@@ -12,7 +12,7 @@ import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { useAuth } from "@/app/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
 import { getMissingColumnsHelp, hasSchemaField, isMissingColumnError, isMissingRelationError } from "@/lib/supabaseSchema";
-import { GST_RATE, SGST_RATE, CGST_RATE, formatCurrency, formatDate, formatDateLong } from "@/lib/constants";
+import { formatCurrency, formatDate } from "@/lib/constants";
 import { normalizeInvoiceRecord } from "@/lib/utils";
 import { toast } from "sonner";
 import jsPDF from "jspdf";

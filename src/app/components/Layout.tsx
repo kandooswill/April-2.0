@@ -1,6 +1,6 @@
 import { Link, Outlet, useLocation } from "react-router";
 import { LayoutDashboard, Package, FileText, Settings, LogOut, Menu, X, Moon, Sun, Users } from "lucide-react";
-import { motion, AnimatePresence, LazyMotion, domAnimation, domMax } from "motion/react";
+import { motion, AnimatePresence } from "motion/react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/app/context/AuthContext";
 import { cn } from "./ui/utils";

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { QrCode } from "lucide-react";
+import { GST_RATE, SGST_RATE, CGST_RATE, formatCurrency } from "@/lib/constants";
 
 interface TemplateProps {
   invoice: {
@@ -54,6 +55,12 @@ const UpiBlock = ({ upiString, upiVpa }: { upiString: string; upiVpa: string }) 
 
 // ─── CLASSIC ───────────────────────────────────────────────
 export function ClassicTemplate({ invoice: inv, items, profile, upiString, formatDate }: TemplateProps) {
+  const taxType = profile?.tax_type || "sgst_cgst";
+  const sgstRate = profile?.sgst_rate != null ? Number(profile.sgst_rate) : 9;
+  const cgstRate = profile?.cgst_rate != null ? Number(profile.cgst_rate) : 9;
+  const igstRate = profile?.igst_rate != null ? Number(profile.igst_rate) : 18;
+  const totalTaxRate = taxType === "igst" ? igstRate : (sgstRate + cgstRate);
+
   return (
     <div className="bg-[#FAFAF8] dark:bg-[#0a0a0a] print:bg-white">
       <div className="px-10 pt-10 pb-8 print:px-12 print:pt-12">
@@ -83,19 +90,27 @@ export function ClassicTemplate({ invoice: inv, items, profile, upiString, forma
           <tbody>{items.map((item) => (
             <tr key={item.id} className="border-b border-gray-100 dark:border-white/[0.04]">
               <td className="py-4 text-[14px] text-gray-900 dark:text-white">{item.name}</td>
-              <td className="py-4 text-[14px] text-right text-gray-600 dark:text-gray-300">₹{item.rate.toLocaleString("en-IN")}</td>
+              <td className="py-4 text-[14px] text-right text-gray-600 dark:text-gray-300">{formatCurrency(item.rate)}</td>
               <td className="py-4 text-[14px] text-right text-gray-600 dark:text-gray-300">{item.quantity}</td>
-              <td className="py-4 text-[14px] text-right font-semibold text-gray-900 dark:text-white">₹{(item.quantity * item.rate).toLocaleString("en-IN")}</td>
+              <td className="py-4 text-[14px] text-right font-semibold text-gray-900 dark:text-white">{formatCurrency(item.quantity * item.rate)}</td>
             </tr>
           ))}</tbody>
         </table>
         <div className="flex justify-end mb-10">
           <div className="w-64 space-y-3">
-            <div className="flex justify-between text-[14px]"><span className="font-semibold text-gray-500">Subtotal</span><span className="font-semibold text-gray-900 dark:text-white">₹{Number(inv.subtotal).toLocaleString("en-IN")}</span></div>
-            {Number(inv.discount) > 0 && <div className="flex justify-between text-[14px]"><span className="font-semibold text-emerald-600">Discount</span><span className="font-semibold text-emerald-600">−₹{Number(inv.discount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>}
-            {inv.include_gst && <div className="flex justify-between text-[14px]"><span className="font-semibold text-gray-500">GST (18%)</span><span className="font-semibold text-gray-900 dark:text-white">₹{Number(inv.gst).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>}
+            <div className="flex justify-between text-[14px]"><span className="font-semibold text-gray-500">Subtotal</span><span className="font-semibold text-gray-900 dark:text-white">{formatCurrency(Number(inv.subtotal))}</span></div>
+            {Number(inv.discount) > 0 && <div className="flex justify-between text-[14px]"><span className="font-semibold text-emerald-600">Discount</span><span className="font-semibold text-emerald-600">−{formatCurrency(Number(inv.discount), { maximumFractionDigits: 2 })}</span></div>}
+            {inv.include_gst && taxType === "sgst_cgst" && (
+              <>
+                <div className="flex justify-between text-[14px]"><span className="font-semibold text-gray-500">SGST ({sgstRate}%)</span><span className="font-semibold text-gray-900 dark:text-white">{formatCurrency(Number(inv.subtotal) - Number(inv.discount) * (sgstRate / totalTaxRate), { maximumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between text-[14px]"><span className="font-semibold text-gray-500">CGST ({cgstRate}%)</span><span className="font-semibold text-gray-900 dark:text-white">{formatCurrency(Number(inv.gst), { maximumFractionDigits: 2 })}</span></div>
+              </>
+            )}
+            {inv.include_gst && taxType === "igst" && (
+              <div className="flex justify-between text-[14px]"><span className="font-semibold text-gray-500">IGST ({igstRate}%)</span><span className="font-semibold text-gray-900 dark:text-white">{formatCurrency(Number(inv.gst), { maximumFractionDigits: 2 })}</span></div>
+            )}
             <div className="w-full h-px bg-gray-200 dark:bg-white/[0.08]" />
-            <div className="flex justify-between text-[16px]"><span className="font-bold text-gray-900 dark:text-white">Total</span><span className="font-bold text-gray-900 dark:text-white">₹{Number(inv.total).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>
+            <div className="flex justify-between text-[16px]"><span className="font-bold text-gray-900 dark:text-white">Total</span><span className="font-bold text-gray-900 dark:text-white">{formatCurrency(Number(inv.total), { maximumFractionDigits: 2 })}</span></div>
           </div>
         </div>
         {inv.remarks && (
@@ -126,6 +141,11 @@ export function ClassicTemplate({ invoice: inv, items, profile, upiString, forma
 
 // ─── MODERN ────────────────────────────────────────────────
 export function ModernTemplate({ invoice: inv, items, profile, upiString, formatDate }: TemplateProps) {
+  const taxType = profile?.tax_type || "sgst_cgst";
+  const sgstRate = profile?.sgst_rate != null ? Number(profile.sgst_rate) : 9;
+  const cgstRate = profile?.cgst_rate != null ? Number(profile.cgst_rate) : 9;
+  const igstRate = profile?.igst_rate != null ? Number(profile.igst_rate) : 18;
+
   return (
     <div className="bg-white dark:bg-[#0a0a0a] print:bg-white">
       {/* Gradient Header */}
@@ -152,18 +172,26 @@ export function ModernTemplate({ invoice: inv, items, profile, upiString, format
         <div className="space-y-2 mb-8">
           {items.map((item) => (
             <div key={item.id} className="flex items-center justify-between p-3.5 rounded-xl bg-gray-50/80 dark:bg-white/[0.02] border border-gray-100/60 dark:border-white/[0.04]">
-              <div><p className="text-sm font-medium text-gray-900 dark:text-white">{item.name}</p><p className="text-[11px] text-gray-500">{item.quantity} × ₹{item.rate.toLocaleString("en-IN")}</p></div>
-              <p className="text-sm font-bold text-gray-900 dark:text-white">₹{(item.quantity * item.rate).toLocaleString("en-IN")}</p>
+              <div><p className="text-sm font-medium text-gray-900 dark:text-white">{item.name}</p><p className="text-[11px] text-gray-500">{item.quantity} × {formatCurrency(item.rate)}</p></div>
+              <p className="text-sm font-bold text-gray-900 dark:text-white">{formatCurrency(item.quantity * item.rate)}</p>
             </div>
           ))}
         </div>
         <div className="flex justify-end mb-8">
           <div className="w-64 p-4 rounded-xl bg-gray-50 dark:bg-white/[0.03] space-y-2">
-            <div className="flex justify-between text-sm"><span className="text-gray-500">Subtotal</span><span className="font-medium">₹{Number(inv.subtotal).toLocaleString("en-IN")}</span></div>
-            {Number(inv.discount) > 0 && <div className="flex justify-between text-sm"><span className="text-emerald-600">Discount</span><span className="text-emerald-600">−₹{Number(inv.discount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>}
-            {inv.include_gst && <div className="flex justify-between text-sm"><span className="text-gray-500">GST (18%)</span><span className="font-medium">₹{Number(inv.gst).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>}
+            <div className="flex justify-between text-sm"><span className="text-gray-500">Subtotal</span><span className="font-medium">{formatCurrency(Number(inv.subtotal))}</span></div>
+            {Number(inv.discount) > 0 && <div className="flex justify-between text-sm"><span className="text-emerald-600">Discount</span><span className="text-emerald-600">−{formatCurrency(Number(inv.discount), { maximumFractionDigits: 2 })}</span></div>}
+            {inv.include_gst && taxType === "sgst_cgst" && (
+              <>
+                <div className="flex justify-between text-sm"><span className="text-gray-500">SGST ({sgstRate}%)</span><span className="font-medium">{formatCurrency(Number(inv.gst) / 2, { maximumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between text-sm"><span className="text-gray-500">CGST ({cgstRate}%)</span><span className="font-medium">{formatCurrency(Number(inv.gst) / 2, { maximumFractionDigits: 2 })}</span></div>
+              </>
+            )}
+            {inv.include_gst && taxType === "igst" && (
+              <div className="flex justify-between text-sm"><span className="text-gray-500">IGST ({igstRate}%)</span><span className="font-medium">{formatCurrency(Number(inv.gst), { maximumFractionDigits: 2 })}</span></div>
+            )}
             <div className="h-px bg-gray-200 dark:bg-white/[0.08]" />
-            <div className="flex justify-between text-base"><span className="font-bold">Total</span><span className="font-bold text-[#0047FF]">₹{Number(inv.total).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>
+            <div className="flex justify-between text-base"><span className="font-bold">Total</span><span className="font-bold text-[#0047FF]">{formatCurrency(Number(inv.total), { maximumFractionDigits: 2 })}</span></div>
           </div>
         </div>
         {inv.remarks && <div className="mb-6 p-3 rounded-xl bg-amber-50/60 dark:bg-amber-500/[0.06] border border-amber-200/30"><p className="text-[10px] font-bold uppercase text-amber-600 mb-1">Remarks</p><p className="text-[12px] text-amber-800 dark:text-amber-300 whitespace-pre-wrap">{inv.remarks}</p></div>}
@@ -177,6 +205,11 @@ export function ModernTemplate({ invoice: inv, items, profile, upiString, format
 
 // ─── COMPACT ───────────────────────────────────────────────
 export function CompactTemplate({ invoice: inv, items, profile, upiString, formatDate }: TemplateProps) {
+  const taxType = profile?.tax_type || "sgst_cgst";
+  const sgstRate = profile?.sgst_rate != null ? Number(profile.sgst_rate) : 9;
+  const cgstRate = profile?.cgst_rate != null ? Number(profile.cgst_rate) : 9;
+  const igstRate = profile?.igst_rate != null ? Number(profile.igst_rate) : 18;
+
   return (
     <div className="bg-white dark:bg-[#0a0a0a] print:bg-white text-[12px]">
       <div className="px-8 pt-6 pb-4">
@@ -206,18 +239,26 @@ export function CompactTemplate({ invoice: inv, items, profile, upiString, forma
               <td className="border border-gray-300 dark:border-white/[0.1] px-2 py-1.5">{i + 1}</td>
               <td className="border border-gray-300 dark:border-white/[0.1] px-2 py-1.5">{item.name}</td>
               <td className="border border-gray-300 dark:border-white/[0.1] px-2 py-1.5 text-right">{item.quantity}</td>
-              <td className="border border-gray-300 dark:border-white/[0.1] px-2 py-1.5 text-right">₹{item.rate.toLocaleString("en-IN")}</td>
-              <td className="border border-gray-300 dark:border-white/[0.1] px-2 py-1.5 text-right font-medium">₹{(item.quantity * item.rate).toLocaleString("en-IN")}</td>
+              <td className="border border-gray-300 dark:border-white/[0.1] px-2 py-1.5 text-right">{formatCurrency(item.rate)}</td>
+              <td className="border border-gray-300 dark:border-white/[0.1] px-2 py-1.5 text-right font-medium">{formatCurrency(item.quantity * item.rate)}</td>
             </tr>
           ))}</tbody>
         </table>
         <div className="flex justify-end mb-4">
           <div className="w-52 space-y-1">
-            <div className="flex justify-between"><span>Subtotal</span><span>₹{Number(inv.subtotal).toLocaleString("en-IN")}</span></div>
-            {Number(inv.discount) > 0 && <div className="flex justify-between text-emerald-600"><span>Discount</span><span>−₹{Number(inv.discount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>}
-            {inv.include_gst && <div className="flex justify-between"><span>GST (18%)</span><span>₹{Number(inv.gst).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>}
+            <div className="flex justify-between"><span>Subtotal</span><span>{formatCurrency(Number(inv.subtotal))}</span></div>
+            {Number(inv.discount) > 0 && <div className="flex justify-between text-emerald-600"><span>Discount</span><span>−{formatCurrency(Number(inv.discount), { maximumFractionDigits: 2 })}</span></div>}
+            {inv.include_gst && taxType === "sgst_cgst" && (
+              <>
+                <div className="flex justify-between"><span>SGST ({sgstRate}%)</span><span>{formatCurrency(Number(inv.gst) / 2, { maximumFractionDigits: 2 })}</span></div>
+                <div className="flex justify-between"><span>CGST ({cgstRate}%)</span><span>{formatCurrency(Number(inv.gst) / 2, { maximumFractionDigits: 2 })}</span></div>
+              </>
+            )}
+            {inv.include_gst && taxType === "igst" && (
+              <div className="flex justify-between"><span>IGST ({igstRate}%)</span><span>{formatCurrency(Number(inv.gst), { maximumFractionDigits: 2 })}</span></div>
+            )}
             <div className="h-px bg-gray-300 dark:bg-white/[0.1]" />
-            <div className="flex justify-between font-bold text-[13px]"><span>Total</span><span>₹{Number(inv.total).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>
+            <div className="flex justify-between font-bold text-[13px]"><span>Total</span><span>{formatCurrency(Number(inv.total), { maximumFractionDigits: 2 })}</span></div>
           </div>
         </div>
         {inv.remarks && <p className="text-[11px] text-gray-500 mb-3">Remarks: {inv.remarks}</p>}
@@ -230,9 +271,14 @@ export function CompactTemplate({ invoice: inv, items, profile, upiString, forma
 
 // ─── FORMAL (matches Raju's reference) ─────────────────────
 export function FormalTemplate({ invoice: inv, items, profile, upiString, formatDate }: TemplateProps) {
+  const taxType = profile?.tax_type || "sgst_cgst";
+  const sgstRate = profile?.sgst_rate != null ? Number(profile.sgst_rate) : 9;
+  const cgstRate = profile?.cgst_rate != null ? Number(profile.cgst_rate) : 9;
+  const igstRate = profile?.igst_rate != null ? Number(profile.igst_rate) : 18;
   const afterDiscount = Number(inv.subtotal) - Number(inv.discount);
-  const sgst = inv.include_gst ? afterDiscount * 0.09 : 0;
-  const cgst = sgst;
+  const sgst = inv.include_gst && taxType === "sgst_cgst" ? afterDiscount * (sgstRate / 100) : 0;
+  const cgst = inv.include_gst && taxType === "sgst_cgst" ? afterDiscount * (cgstRate / 100) : 0;
+  const igst = inv.include_gst && taxType === "igst" ? afterDiscount * (igstRate / 100) : 0;
   return (
     <div className="bg-white dark:bg-[#0a0a0a] print:bg-white">
       <div className="px-8 pt-6 pb-4">
@@ -263,27 +309,34 @@ export function FormalTemplate({ invoice: inv, items, profile, upiString, format
             <th className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right w-12">Qty</th>
             <th className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">Rate</th>
             <th className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">Amount</th>
-            {inv.include_gst && <>
-              <th className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">SGST</th>
-              <th className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">CGST</th>
+            {inv.include_gst && taxType === "sgst_cgst" && <>
+              <th className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">SGST ({sgstRate}%)</th>
+              <th className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">CGST ({cgstRate}%)</th>
             </>}
+            {inv.include_gst && taxType === "igst" && (
+              <th className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">IGST ({igstRate}%)</th>
+            )}
             <th className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">Net Amt.</th>
           </tr></thead>
           <tbody>{items.map((item, i) => {
             const amt = item.quantity * item.rate;
-            const itemSgst = inv.include_gst ? amt * 0.09 : 0;
+            const itemTaxRate = taxType === "sgst_cgst" ? sgstRate / 100 : igstRate / 100;
+            const itemTax = inv.include_gst ? amt * itemTaxRate : 0;
             return (
               <tr key={item.id}>
                 <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2">{i + 1}</td>
                 <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2">{item.name}</td>
                 <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">{item.quantity}</td>
-                <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">₹{item.rate.toLocaleString("en-IN")}</td>
-                <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">₹{amt.toLocaleString("en-IN")}</td>
-                {inv.include_gst && <>
-                  <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">₹{itemSgst.toFixed(2)}</td>
-                  <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">₹{itemSgst.toFixed(2)}</td>
+                <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">{formatCurrency(item.rate)}</td>
+                <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">{formatCurrency(amt)}</td>
+                {inv.include_gst && taxType === "sgst_cgst" && <>
+                  <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">{formatCurrency(itemTax, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                  <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">{formatCurrency(itemTax, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                 </>}
-                <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right font-bold">₹{(amt + itemSgst * 2).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</td>
+                {inv.include_gst && taxType === "igst" && (
+                  <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right">{formatCurrency(itemTax, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                )}
+                <td className="border border-gray-800 dark:border-white/[0.2] px-2 py-2 text-right font-bold">{formatCurrency(amt + itemTax * (taxType === "sgst_cgst" ? 2 : 1), { maximumFractionDigits: 2 })}</td>
               </tr>
             );
           })}</tbody>
@@ -296,14 +349,19 @@ export function FormalTemplate({ invoice: inv, items, profile, upiString, format
               {inv.remarks && <p className="text-[11px] text-gray-500 mt-1">Remarks: {inv.remarks}</p>}
             </div>
             <div className="w-56 space-y-1 text-[12px]">
-              <div className="flex justify-between"><span>Sub Total</span><span>₹{Number(inv.subtotal).toLocaleString("en-IN")}</span></div>
-              {Number(inv.discount) > 0 && <div className="flex justify-between text-emerald-600"><span>Discount</span><span>−₹{Number(inv.discount).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>}
-              {inv.include_gst && <>
-                <div className="flex justify-between"><span>SGST</span><span>₹{sgst.toFixed(2)}</span></div>
-                <div className="flex justify-between"><span>CGST</span><span>₹{cgst.toFixed(2)}</span></div>
-              </>}
+              <div className="flex justify-between"><span>Sub Total</span><span>{formatCurrency(Number(inv.subtotal))}</span></div>
+              {Number(inv.discount) > 0 && <div className="flex justify-between text-emerald-600"><span>Discount</span><span>−{formatCurrency(Number(inv.discount), { maximumFractionDigits: 2 })}</span></div>}
+              {inv.include_gst && taxType === "sgst_cgst" && (
+                <>
+                  <div className="flex justify-between"><span>SGST ({sgstRate}%)</span><span>{formatCurrency(sgst, { maximumFractionDigits: 2 })}</span></div>
+                  <div className="flex justify-between"><span>CGST ({cgstRate}%)</span><span>{formatCurrency(cgst, { maximumFractionDigits: 2 })}</span></div>
+                </>
+              )}
+              {inv.include_gst && taxType === "igst" && (
+                <div className="flex justify-between"><span>IGST ({igstRate}%)</span><span>{formatCurrency(igst, { maximumFractionDigits: 2 })}</span></div>
+              )}
               <div className="h-px bg-gray-800 dark:bg-white/[0.2]" />
-              <div className="flex justify-between font-black text-[14px]"><span>GRAND TOTAL</span><span>₹{Number(inv.total).toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>
+              <div className="flex justify-between font-black text-[14px]"><span>GRAND TOTAL</span><span>{formatCurrency(Number(inv.total), { maximumFractionDigits: 2 })}</span></div>
             </div>
           </div>
         </div>

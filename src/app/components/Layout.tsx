@@ -1,10 +1,11 @@
 import { Link, Outlet, useLocation } from "react-router";
 import { LayoutDashboard, Package, FileText, Settings, LogOut, Menu, X, Moon, Sun, Users } from "lucide-react";
-import { motion, AnimatePresence } from "motion/react";
+import { motion, AnimatePresence, LazyMotion, domAnimation, domMax } from "motion/react";
 import { useState, useEffect } from "react";
 import { useAuth } from "@/app/context/AuthContext";
 import { cn } from "./ui/utils";
 import { toast } from "sonner";
+import { useReducedMotion } from "@/lib/useReducedMotion";
 
 /* ── April.ink Logo Mark ── */
 function AprilLogo({ size = "default" }: { size?: "default" | "small" }) {
@@ -47,19 +48,32 @@ function AprilLogo({ size = "default" }: { size?: "default" | "small" }) {
 export function Layout() {
   const location = useLocation();
   const { user, profile, signOut } = useAuth();
+  const reducedMotion = useReducedMotion();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isDark, setIsDark] = useState(() => {
     if (typeof window !== "undefined") {
-      return document.documentElement.classList.contains("dark");
+      const stored = localStorage.getItem("april-ink-theme");
+      if (stored) return stored === "dark";
+      return window.matchMedia("(prefers-color-scheme: dark)").matches;
     }
     return false;
   });
 
   useEffect(() => {
+    if (reducedMotion) {
+      document.documentElement.classList.add("reduced-motion");
+    } else {
+      document.documentElement.classList.remove("reduced-motion");
+    }
+  }, [reducedMotion]);
+
+  useEffect(() => {
     if (isDark) {
       document.documentElement.classList.add("dark");
+      localStorage.setItem("april-ink-theme", "dark");
     } else {
       document.documentElement.classList.remove("dark");
+      localStorage.setItem("april-ink-theme", "light");
     }
   }, [isDark]);
 
@@ -109,7 +123,7 @@ export function Layout() {
             <AprilLogo />
             <p className="text-[11px] text-gray-400 dark:text-gray-500 mt-1 ml-[46px]">{businessName}</p>
           </div>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 text-gray-400 hover:text-gray-600">
+          <button onClick={() => setSidebarOpen(false)} className="lg:hidden p-1 text-gray-400 hover:text-gray-600" aria-label="Close sidebar">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -162,6 +176,7 @@ export function Layout() {
           <button
             onClick={() => setIsDark(!isDark)}
             className="flex items-center gap-3 w-full px-4 py-2.5 rounded-xl text-[13px] font-medium text-gray-500 dark:text-gray-400 hover:bg-black/[0.03] dark:hover:bg-white/[0.04] transition-all"
+            aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
           >
             <motion.div
               key={isDark ? "moon" : "sun"}
@@ -204,6 +219,7 @@ export function Layout() {
           <button
             onClick={() => setSidebarOpen(true)}
             className="p-2 rounded-xl text-gray-600 dark:text-gray-400 hover:bg-black/[0.04] dark:hover:bg-white/[0.04]"
+            aria-label="Open sidebar"
           >
             <Menu className="w-5 h-5" />
           </button>

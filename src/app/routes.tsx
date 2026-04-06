@@ -8,6 +8,8 @@ import { Layout } from "./components/Layout";
 import { Login } from "./components/Login";
 import { AuthCallback } from "./components/AuthCallback";
 import { ProtectedRoute } from "./components/ProtectedRoute";
+import { NotFound } from "./components/NotFound";
+import { ErrorBoundary } from "./components/ErrorBoundary";
 
 export const router = createBrowserRouter([
   {
@@ -21,9 +23,11 @@ export const router = createBrowserRouter([
   {
     path: "/",
     element: (
-      <ProtectedRoute>
-        <Layout />
-      </ProtectedRoute>
+      <ErrorBoundary>
+        <ProtectedRoute>
+          <Layout />
+        </ProtectedRoute>
+      </ErrorBoundary>
     ),
     children: [
       { index: true, Component: Dashboard },
@@ -32,5 +36,9 @@ export const router = createBrowserRouter([
       { path: "vendors", Component: Vendors },
       { path: "settings", Component: Settings },
     ],
+  },
+  {
+    path: "*",
+    Component: NotFound,
   },
 ]);

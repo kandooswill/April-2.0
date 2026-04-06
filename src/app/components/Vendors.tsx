@@ -201,7 +201,7 @@ export function Vendors() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">Vendors</h1>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Manage your saved clients & vendors</p>
@@ -209,7 +209,7 @@ export function Vendors() {
           <Button
             onClick={openAdd}
             disabled={!!schemaError}
-            className="h-10 rounded-xl bg-[#0047FF] hover:bg-[#003BD9] text-white font-medium shadow-[0_4px_16px_-2px_rgba(0,71,255,0.4)]"
+            className="h-11 rounded-xl bg-gradient-to-r from-[#0047FF] to-[#002299] hover:from-[#003BD9] hover:to-[#001A80] text-white font-medium shadow-[0_4px_16px_-2px_rgba(0,71,255,0.4)]"
           >
             <Plus className="w-4 h-4 mr-2" />
             Add Vendor
@@ -244,7 +244,7 @@ export function Vendors() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Search vendors..."
             disabled={!!schemaError}
-            className="pl-10 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+            className="pl-10 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
           />
         </div>
 
@@ -298,6 +298,7 @@ export function Vendors() {
                           size="icon"
                           onClick={() => openEdit(v)}
                           className="w-8 h-8 rounded-lg text-gray-400 hover:text-[#0047FF] hover:bg-[#0047FF]/[0.06]"
+                          aria-label={`Edit ${v.name}`}
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </Button>
@@ -306,6 +307,7 @@ export function Vendors() {
                           size="icon"
                           onClick={() => setDeleteVendor(v)}
                           className="w-8 h-8 rounded-lg text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
+                          aria-label={`Delete ${v.name}`}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </Button>
@@ -321,7 +323,7 @@ export function Vendors() {
 
       {/* Add/Edit Dialog */}
       <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-        <DialogContent className="max-w-md rounded-2xl border-0 shadow-[0_32px_80px_-12px_rgba(0,0,0,0.15)] dark:shadow-[0_32px_80px_-12px_rgba(0,0,0,0.6)]">
+        <DialogContent className="sm:max-w-md rounded-2xl border-0 glass-card air-shadow">
           <DialogHeader>
             <DialogTitle>{editVendor ? "Edit Vendor" : "Add Vendor"}</DialogTitle>
             <DialogDescription>
@@ -330,51 +332,56 @@ export function Vendors() {
           </DialogHeader>
           <div className="space-y-4 mt-2">
             <div>
-              <Label className="text-xs uppercase tracking-wider text-gray-500">Name *</Label>
+              <Label htmlFor="vendorName" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Name *</Label>
               <Input
+                id="vendorName"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="Vendor / Client name"
-                className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs uppercase tracking-wider text-gray-500">Phone</Label>
+                <Label htmlFor="vendorPhone" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Phone</Label>
                 <Input
+                  id="vendorPhone"
                   value={form.phone}
                   onChange={(e) => setForm({ ...form, phone: e.target.value })}
                   placeholder="Phone number"
-                  className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                  className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
                 />
               </div>
               <div>
-                <Label className="text-xs uppercase tracking-wider text-gray-500">Email</Label>
+                <Label htmlFor="vendorEmail" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Email</Label>
                 <Input
+                  id="vendorEmail"
                   value={form.email}
                   onChange={(e) => setForm({ ...form, email: e.target.value })}
                   placeholder="Email address"
-                  className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                  className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
                 />
               </div>
             </div>
             <div>
-              <Label className="text-xs uppercase tracking-wider text-gray-500">Address</Label>
+              <Label htmlFor="vendorAddress" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Address</Label>
               <textarea
+                id="vendorAddress"
                 value={form.address}
                 onChange={(e) => setForm({ ...form, address: e.target.value })}
                 placeholder="Full address"
                 rows={2}
-                className="mt-1.5 w-full rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all resize-none"
+                className="mt-1.5 w-full rounded-xl bg-white/70 dark:bg-white/[0.03] border border-gray-200/60 dark:border-white/[0.06] p-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all resize-none backdrop-blur-sm"
               />
             </div>
             <div>
-              <Label className="text-xs uppercase tracking-wider text-gray-500">GST Number</Label>
+              <Label htmlFor="vendorGst" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">GST Number</Label>
               <Input
+                id="vendorGst"
                 value={form.gst_number}
                 onChange={(e) => setForm({ ...form, gst_number: e.target.value })}
                 placeholder="e.g., 22AAAAA0000A1Z5"
-                className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
               />
             </div>
             <Button
@@ -391,7 +398,7 @@ export function Vendors() {
 
       {/* Delete Confirm Dialog */}
       <Dialog open={!!deleteVendor} onOpenChange={() => setDeleteVendor(null)}>
-        <DialogContent className="max-w-sm rounded-2xl border-0 shadow-[0_32px_80px_-12px_rgba(0,0,0,0.15)] dark:shadow-[0_32px_80px_-12px_rgba(0,0,0,0.6)]">
+        <DialogContent className="sm:max-w-sm rounded-2xl border-0 glass-card air-shadow">
           <DialogHeader>
             <DialogTitle>Delete Vendor</DialogTitle>
             <DialogDescription>

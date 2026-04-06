@@ -6,7 +6,8 @@ import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { toast } from "sonner";
-import { Mail, Lock, Building2, ArrowRight, Loader2 } from "lucide-react";
+import { Mail, Lock, Building2, ArrowRight, Loader2, Eye, EyeOff, KeyRound } from "lucide-react";
+import { supabase } from "@/lib/supabaseClient";
 
 export function Login() {
   const [isSignUp, setIsSignUp] = useState(false);
@@ -14,6 +15,10 @@ export function Login() {
   const [password, setPassword] = useState("");
   const [businessName, setBusinessName] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [sendingReset, setSendingReset] = useState(false);
   const { signIn, signUp } = useAuth();
   const navigate = useNavigate();
 
@@ -27,7 +32,7 @@ export function Login() {
         if (error) {
           toast.error(error.message);
         } else {
-          toast.success("Account created! You can now sign in.");
+          toast.success("Account created! Check your email to verify, then sign in.");
           setIsSignUp(false);
         }
       } else {
@@ -42,6 +47,30 @@ export function Login() {
       toast.error("Something went wrong. Please try again.");
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotEmail) {
+      toast.error("Please enter your email address");
+      return;
+    }
+    setSendingReset(true);
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
+        redirectTo: `${window.location.origin}/auth/callback`,
+      });
+      if (error) {
+        toast.error(error.message);
+      } else {
+        toast.success("Password reset link sent! Check your inbox.");
+        setShowForgotPassword(false);
+      }
+    } catch {
+      toast.error("Failed to send reset link. Please try again.");
+    } finally {
+      setSendingReset(false);
     }
   };
 
@@ -171,14 +200,22 @@ export function Login() {
                 <Lock className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
                 <Input
                   id="password"
-                  type="password"
+                  type={showPassword ? "text" : "password"}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   required
                   minLength={6}
-                  className="pl-10 h-12 bg-gray-50/80 dark:bg-white/[0.04] border-gray-200/80 dark:border-white/[0.08] rounded-xl focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all"
+                  className="pl-10 pr-10 h-12 bg-gray-50/80 dark:bg-white/[0.04] border-gray-200/80 dark:border-white/[0.08] rounded-xl focus:ring-2 focus:ring-[#0047FF]/20 focus:border-[#0047FF]/50 transition-all"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 transition-colors"
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                >
+                  {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                </button>
               </div>
             </div>
 
@@ -199,6 +236,19 @@ export function Login() {
               </Button>
             </motion.div>
           </form>
+
+          {/* Forgot Password */}
+          {!isSignUp && (
+            <div className="mt-4 text-center">
+              <button
+                type="button"
+                onClick={() => { setShowForgotPassword(true); setForgotEmail(email); }}
+                className="text-sm text-[#0047FF] dark:text-[#4D7FFF] hover:underline transition-colors"
+              >
+                Forgot password?
+              </button>
+            </div>
+          )}
 
           {/* Toggle */}
           <div className="mt-6 text-center">
@@ -224,6 +274,69 @@ export function Login() {
           The fluid way to finance.
         </motion.p>
       </motion.div>
+
+      {/* Forgot Password Dialog */}
+      <AnimatePresence>
+        {showForgotPassword && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/40 dark:bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            onClick={() => setShowForgotPassword(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 20 }}
+              transition={{ type: "spring", stiffness: 200, damping: 25 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-sm bg-white dark:bg-[#111113] rounded-2xl border border-gray-200/60 dark:border-white/[0.06] shadow-[0_20px_60px_-15px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_60px_-15px_rgba(0,0,0,0.6)] p-6"
+            >
+              <div className="flex items-center gap-3 mb-4">
+                <div className="w-10 h-10 rounded-xl bg-[#0047FF]/10 dark:bg-[#4D7FFF]/10 flex items-center justify-center">
+                  <KeyRound className="w-5 h-5 text-[#0047FF] dark:text-[#4D7FFF]" />
+                </div>
+                <div>
+                  <h3 className="text-base font-bold text-gray-900 dark:text-white">Reset Password</h3>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">We'll send you a reset link</p>
+                </div>
+              </div>
+              <form onSubmit={handleForgotPassword} className="space-y-4">
+                <div>
+                  <Label htmlFor="resetEmail" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Email</Label>
+                  <Input
+                    id="resetEmail"
+                    type="email"
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="you@company.com"
+                    required
+                    className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                  />
+                </div>
+                <div className="flex gap-3">
+                  <Button
+                    type="button"
+                    onClick={() => setShowForgotPassword(false)}
+                    variant="ghost"
+                    className="flex-1 h-10 rounded-xl"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={sendingReset}
+                    className="flex-1 h-10 rounded-xl bg-gradient-to-r from-[#0047FF] to-[#002299] hover:from-[#003BD9] hover:to-[#001A80] text-white"
+                  >
+                    {sendingReset ? <Loader2 className="w-4 h-4 animate-spin" /> : "Send Link"}
+                  </Button>
+                </div>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

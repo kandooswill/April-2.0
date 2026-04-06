@@ -12,6 +12,8 @@ import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { useAuth } from "@/app/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
 import { getMissingColumnsHelp, hasSchemaField, isMissingColumnError, isMissingRelationError } from "@/lib/supabaseSchema";
+import { GST_RATE, SGST_RATE, CGST_RATE, formatCurrency, formatDate, formatDateLong } from "@/lib/constants";
+import { normalizeInvoiceRecord } from "@/lib/utils";
 import { toast } from "sonner";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -49,25 +51,6 @@ interface Vendor {
 }
 
 const OPTIONAL_INVOICE_COLUMNS = ["transaction_id", "remarks", "discount", "include_gst"] as const;
-
-function normalizeInvoiceRecord(invoice: Partial<SavedInvoice> & Record<string, any>): SavedInvoice {
-  const gstAmount = Number(invoice.gst || 0);
-
-  return {
-    id: String(invoice.id || ""),
-    invoice_number: String(invoice.invoice_number || ""),
-    transaction_id: String(invoice.transaction_id || ""),
-    client_name: String(invoice.client_name || ""),
-    client_phone: String(invoice.client_phone || ""),
-    subtotal: Number(invoice.subtotal || 0),
-    discount: Number(invoice.discount || 0),
-    gst: gstAmount,
-    total: Number(invoice.total || 0),
-    remarks: String(invoice.remarks || ""),
-    include_gst: typeof invoice.include_gst === "boolean" ? invoice.include_gst : gstAmount > 0,
-    created_at: String(invoice.created_at || new Date().toISOString()),
-  };
-}
 
 function getInvoiceSchemaHelp(columns = [...OPTIONAL_INVOICE_COLUMNS]) {
   return getMissingColumnsHelp("Advanced invoice fields", "invoices", columns);
@@ -302,7 +285,17 @@ export function Invoicing() {
     ? subtotal * (Math.min(discountNum, 100) / 100)
     : Math.min(discountNum, subtotal);
   const afterDiscount = subtotal - discountAmount;
-  const gst = includeGst ? afterDiscount * 0.18 : 0;
+
+  // Use profile tax settings
+  const profileTaxType = profile?.tax_type || "sgst_cgst";
+  const profileSgstRate = profile?.sgst_rate != null ? Number(profile.sgst_rate) : 9;
+  const profileCgstRate = profile?.cgst_rate != null ? Number(profile.cgst_rate) : 9;
+  const profileIgstRate = profile?.igst_rate != null ? Number(profile.igst_rate) : 18;
+  const effectiveGstRate = profileTaxType === "igst" ? profileIgstRate : (profileSgstRate + profileCgstRate);
+  const gst = includeGst ? afterDiscount * (effectiveGstRate / 100) : 0;
+  const sgst = includeGst && profileTaxType === "sgst_cgst" ? afterDiscount * (profileSgstRate / 100) : 0;
+  const cgst = includeGst && profileTaxType === "sgst_cgst" ? afterDiscount * (profileCgstRate / 100) : 0;
+  const igst = includeGst && profileTaxType === "igst" ? afterDiscount * (profileIgstRate / 100) : 0;
   const total = afterDiscount + gst;
 
   const generateInvoice = async () => {
@@ -695,10 +688,10 @@ export function Invoicing() {
                           {!inv.include_gst && <span className="ml-1 text-amber-500">(No GST)</span>}
                         </p>
                       </div>
-                      <p className="text-sm font-bold text-gray-900 dark:text-white mr-2">₹{Number(inv.total).toLocaleString("en-IN")}</p>
+                      <p className="text-sm font-bold text-gray-900 dark:text-white mr-2">{formatCurrency(Number(inv.total))}</p>
                       <div className="flex gap-1">
-                        <Button variant="ghost" size="icon" onClick={() => handleModifyInvoice(inv)} className="w-8 h-8 text-gray-400 hover:text-[#0047FF]"><Pencil className="w-3.5 h-3.5" /></Button>
-                        <Button variant="ghost" size="icon" onClick={() => setDeleteConfirm(inv)} className="w-8 h-8 text-gray-400 hover:text-red-500"><Trash2 className="w-3.5 h-3.5" /></Button>
+                        <Button variant="ghost" size="icon" onClick={() => handleModifyInvoice(inv)} className="w-8 h-8 text-gray-400 hover:text-[#0047FF]" aria-label={`Edit invoice ${inv.invoice_number}`}><Pencil className="w-3.5 h-3.5" /></Button>
+                        <Button variant="ghost" size="icon" onClick={() => setDeleteConfirm(inv)} className="w-8 h-8 text-gray-400 hover:text-red-500" aria-label={`Delete invoice ${inv.invoice_number}`}><Trash2 className="w-3.5 h-3.5" /></Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -734,12 +727,12 @@ export function Invoicing() {
                   )}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
-                      <Label className="text-xs uppercase tracking-wider text-gray-500">Client Name</Label>
-                      <Input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Client name" className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]" />
+                      <Label htmlFor="clientName" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Client Name</Label>
+                      <Input id="clientName" value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Client name" className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm" />
                     </div>
                     <div>
-                      <Label className="text-xs uppercase tracking-wider text-gray-500">Phone</Label>
-                      <Input value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} placeholder="Phone number" className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]" />
+                      <Label htmlFor="clientPhone" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Phone</Label>
+                      <Input id="clientPhone" value={clientPhone} onChange={(e) => setClientPhone(e.target.value)} placeholder="Phone number" className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm" />
                     </div>
                   </div>
                 </CardContent>
@@ -765,7 +758,7 @@ export function Invoicing() {
                   <AnimatePresence>
                     {items.map((item) => (
                       <motion.div key={item.id} initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 20 }} className="flex items-center justify-between p-3 rounded-xl bg-gray-50/60 dark:bg-white/[0.02]">
-                        <div className="flex-1"><p className="text-sm font-medium text-gray-900 dark:text-white">{item.name}</p><p className="text-[11px] text-gray-500">{item.quantity} × ₹{item.rate} = ₹{(item.quantity * item.rate).toLocaleString("en-IN")}</p></div>
+                        <div className="flex-1"><p className="text-sm font-medium text-gray-900 dark:text-white">{item.name}</p><p className="text-[11px] text-gray-500">{item.quantity} × {formatCurrency(item.rate)} = {formatCurrency(item.quantity * item.rate)}</p></div>
                         <Button variant="ghost" size="icon" onClick={() => removeItem(item.id)} className="w-8 h-8 text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"><Trash2 className="w-3.5 h-3.5" /></Button>
                       </motion.div>
                     ))}
@@ -806,11 +799,19 @@ export function Invoicing() {
                   </div>
                   <Separator className="opacity-20" />
                   <div className="space-y-2.5">
-                    <div className="flex justify-between text-sm"><span className="text-gray-500">Subtotal</span><span className="font-medium text-gray-900 dark:text-white">₹{subtotal.toLocaleString("en-IN")}</span></div>
-                    {discountAmount > 0 && <div className="flex justify-between text-sm"><span className="text-emerald-600">Discount{discountType === "percent" ? ` (${discountNum}%)` : ""}</span><span className="font-medium text-emerald-600">−₹{discountAmount.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>}
-                    {includeGst && <div className="flex justify-between text-sm"><span className="text-gray-500">GST (18%)</span><span className="font-medium text-gray-900 dark:text-white">₹{gst.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>}
+                    <div className="flex justify-between text-sm"><span className="text-gray-500">Subtotal</span><span className="font-medium text-gray-900 dark:text-white">{formatCurrency(subtotal)}</span></div>
+                    {discountAmount > 0 && <div className="flex justify-between text-sm"><span className="text-emerald-600">Discount{discountType === "percent" ? ` (${discountNum}%)` : ""}</span><span className="font-medium text-emerald-600">−{formatCurrency(discountAmount, { maximumFractionDigits: 2 })}</span></div>}
+                    {includeGst && profileTaxType === "sgst_cgst" && (
+                      <>
+                        <div className="flex justify-between text-sm"><span className="text-gray-500">SGST ({profileSgstRate}%)</span><span className="font-medium text-gray-900 dark:text-white">{formatCurrency(sgst, { maximumFractionDigits: 2 })}</span></div>
+                        <div className="flex justify-between text-sm"><span className="text-gray-500">CGST ({profileCgstRate}%)</span><span className="font-medium text-gray-900 dark:text-white">{formatCurrency(cgst, { maximumFractionDigits: 2 })}</span></div>
+                      </>
+                    )}
+                    {includeGst && profileTaxType === "igst" && (
+                      <div className="flex justify-between text-sm"><span className="text-gray-500">IGST ({profileIgstRate}%)</span><span className="font-medium text-gray-900 dark:text-white">{formatCurrency(igst, { maximumFractionDigits: 2 })}</span></div>
+                    )}
                     <Separator className="opacity-20" />
-                    <div className="flex justify-between"><span className="text-base font-bold text-gray-900 dark:text-white">Total</span><span className="text-lg font-bold bg-gradient-to-r from-[#0047FF] to-[#002299] bg-clip-text text-transparent">₹{total.toLocaleString("en-IN", { maximumFractionDigits: 2 })}</span></div>
+                    <div className="flex justify-between"><span className="text-base font-bold text-gray-900 dark:text-white">Total</span><span className="text-lg font-bold bg-gradient-to-r from-[#0047FF] to-[#002299] bg-clip-text text-transparent">{formatCurrency(total, { maximumFractionDigits: 2 })}</span></div>
                   </div>
                   <motion.div whileTap={{ scale: 0.98 }}>
                     <Button onClick={generateInvoice} disabled={isSaving} className="w-full h-11 bg-gradient-to-r from-[#0047FF] to-[#002299] hover:from-[#003BD9] hover:to-[#001A80] text-white rounded-xl font-medium shadow-[0_4px_16px_-2px_rgba(0,71,255,0.4)] transition-all">
@@ -827,7 +828,7 @@ export function Invoicing() {
 
       {/* Delete Confirm Dialog */}
       <Dialog open={!!deleteConfirm} onOpenChange={() => setDeleteConfirm(null)}>
-        <DialogContent className="max-w-sm rounded-2xl border-0 shadow-[0_32px_80px_-12px_rgba(0,0,0,0.15)]">
+        <DialogContent className="sm:max-w-sm rounded-2xl border-0 glass-card air-shadow">
           <DialogHeader>
             <DialogTitle>Delete Invoice</DialogTitle>
             <DialogDescription>Delete <strong>{deleteConfirm?.invoice_number}</strong>? Stock will be restored. This cannot be undone.</DialogDescription>

@@ -6,6 +6,7 @@
 
 :root {
   --font-size: 16px;
+  --text-base: 1rem;
 
   /* Paper Mode */
   --background: #FDFDFD;
@@ -389,3 +390,17 @@
     border: 1px solid #e5e7eb !important;
   }
 }
+
+/* ═══════════════════════════════════════════════════
+   Reduced Motion — accessibility
+   ═══════════════════════════════════════════════════ */
+
+.reduced-motion *,
+.reduced-motion *::before,
+.reduced-motion *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+

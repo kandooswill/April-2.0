@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { useAuth } from "@/app/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
+import { LOW_STOCK_THRESHOLD, formatCurrency, formatDate } from "@/lib/constants";
+import { normalizeInvoiceRecord, getStockStatus, getStockStatusLabel } from "@/lib/utils";
 import { toast } from "sonner";
 
 interface InventoryItem {
@@ -31,16 +33,6 @@ interface OrderRecord {
   transaction_id: string;
   client_name: string;
   date: string;
-}
-
-function normalizeInvoiceRecord(invoice: Record<string, any>) {
-  return {
-    id: String(invoice.id || ""),
-    invoice_number: String(invoice.invoice_number || ""),
-    transaction_id: String(invoice.transaction_id || ""),
-    client_name: String(invoice.client_name || ""),
-    created_at: String(invoice.created_at || ""),
-  };
 }
 
 export function Inventory() {
@@ -139,8 +131,9 @@ export function Inventory() {
         records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
         setOrders(records);
       }
-    } catch {
-      // silently fail
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Failed to load order history";
+      toast.error(message);
     }
     setLoadingOrders(false);
   };
@@ -224,12 +217,6 @@ export function Inventory() {
     });
     setEditItem(item);
     setIsAddDialogOpen(true);
-  };
-
-  const getStockStatus = (stock: number) => {
-    if (stock === 0) return "out";
-    if (stock < 10) return "low";
-    return "ok";
   };
 
   const filteredInventory = inventory.filter((item) => {
@@ -482,7 +469,7 @@ export function Inventory() {
                     <CardContent className="p-4 text-center">
                       <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400 dark:text-gray-500">Revenue</p>
                       <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">
-                        ₹{filteredOrders.reduce((sum, o) => sum + o.amount, 0).toLocaleString("en-IN")}
+                        {formatCurrency(filteredOrders.reduce((sum, o) => sum + o.amount, 0))}
                       </p>
                     </CardContent>
                   </Card>
@@ -541,7 +528,7 @@ export function Inventory() {
                               −{order.quantity} units
                             </p>
                             <p className="text-[11px] text-gray-500 dark:text-gray-400">
-                              ₹{order.amount.toLocaleString("en-IN")}
+                              {formatCurrency(order.amount)}
                             </p>
                           </div>
                         </div>
@@ -633,7 +620,7 @@ export function Inventory() {
                                 }
                               />
                               <span className="text-[11px] font-medium text-gray-500 dark:text-gray-400">
-                                {status === "ok" ? "In Stock" : status === "low" ? "Low Stock" : "Out of Stock"}
+                                {getStockStatusLabel(item.stock)}
                               </span>
                             </div>
                           </div>
@@ -644,7 +631,7 @@ export function Inventory() {
                           <div className="grid grid-cols-3 gap-3 text-center">
                             <div className="px-2 py-2 rounded-lg bg-gray-50/80 dark:bg-white/[0.02]">
                               <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase">Price</p>
-                              <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5">₹{item.price.toLocaleString("en-IN")}</p>
+                              <p className="text-xs font-bold text-gray-900 dark:text-white mt-0.5">{formatCurrency(item.price)}</p>
                             </div>
                             <div className="px-2 py-2 rounded-lg bg-gray-50/80 dark:bg-white/[0.02]">
                               <p className="text-[10px] text-gray-400 dark:text-gray-500 uppercase">Stock</p>
@@ -672,6 +659,7 @@ export function Inventory() {
                               size="sm"
                               onClick={() => setDeleteItem(item)}
                               className="h-8 text-xs rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-500/10"
+                              aria-label={`Delete ${item.name}`}
                             >
                               <Trash2 className="w-3 h-3" />
                             </Button>
@@ -714,52 +702,61 @@ export function Inventory() {
           </DialogHeader>
           <div className="space-y-4 mt-2">
             <div>
-              <Label className="text-xs uppercase tracking-wider text-gray-500">Product Name</Label>
+              <Label htmlFor="itemName" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Product Name</Label>
               <Input
+                id="itemName"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
                 placeholder="Enter product name"
-                className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
               />
             </div>
             <div>
-              <Label className="text-xs uppercase tracking-wider text-gray-500">SKU</Label>
+              <Label htmlFor="itemSku" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">SKU</Label>
               <Input
+                id="itemSku"
                 value={form.sku}
                 onChange={(e) => setForm({ ...form, sku: e.target.value })}
                 placeholder="e.g., PD-001"
-                className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
               />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label className="text-xs uppercase tracking-wider text-gray-500">Price (₹)</Label>
+                <Label htmlFor="itemPrice" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Price (₹)</Label>
                 <Input
+                  id="itemPrice"
                   type="number"
+                  min="0"
+                  step="0.01"
                   value={form.price}
                   onChange={(e) => setForm({ ...form, price: e.target.value })}
                   placeholder="0.00"
-                  className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                  className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
                 />
               </div>
               <div>
-                <Label className="text-xs uppercase tracking-wider text-gray-500">Stock</Label>
+                <Label htmlFor="itemStock" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Stock</Label>
                 <Input
+                  id="itemStock"
                   type="number"
+                  min="0"
+                  step="1"
                   value={form.stock}
                   onChange={(e) => setForm({ ...form, stock: e.target.value })}
                   placeholder="0"
-                  className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                  className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
                 />
               </div>
             </div>
             <div>
-              <Label className="text-xs uppercase tracking-wider text-gray-500">Category</Label>
+              <Label htmlFor="itemCategory" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Category</Label>
               <Input
+                id="itemCategory"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
                 placeholder="e.g., Electronics"
-                className="mt-1.5 h-11 rounded-xl bg-gray-50/80 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06]"
+                className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
               />
             </div>
             <motion.div whileTap={{ scale: 0.98 }}>

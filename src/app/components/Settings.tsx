@@ -10,9 +10,14 @@ import { Separator } from "./ui/separator";
 import { Alert, AlertDescription, AlertTitle } from "./ui/alert";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "./ui/dialog";
 import { toast } from "sonner";
-import { Save, Building2, QrCode, FileText, Loader2, LayoutTemplate, Check, AlertCircle, X, Eye } from "lucide-react";
+import { Save, Building2, QrCode, FileText, Loader2, LayoutTemplate, Check, AlertCircle, X, Eye, Percent } from "lucide-react";
 import { getMissingColumnsHelp, hasSchemaField, isMissingColumnError } from "@/lib/supabaseSchema";
 import { ClassicTemplate, ModernTemplate, CompactTemplate, FormalTemplate } from "./InvoiceTemplates";
+
+const TAX_TYPE_OPTIONS = [
+  { value: "sgst_cgst", label: "SGST + CGST (Intra-state)" },
+  { value: "igst", label: "IGST (Inter-state)" },
+] as const;
 
 const TEMPLATES = [
   { id: "classic", name: "Classic", desc: "Clean & minimal" },
@@ -29,6 +34,10 @@ export function Settings() {
   const [gstNumber, setGstNumber] = useState("");
   const [invoiceTc, setInvoiceTc] = useState("");
   const [invoiceTemplate, setInvoiceTemplate] = useState("classic");
+  const [taxType, setTaxType] = useState<"sgst_cgst" | "igst">("sgst_cgst");
+  const [sgstRate, setSgstRate] = useState(9);
+  const [cgstRate, setCgstRate] = useState(9);
+  const [igstRate, setIgstRate] = useState(18);
   const [isSaving, setIsSaving] = useState(false);
   const [dismissedProfileSchemaError, setDismissedProfileSchemaError] = useState<string | null>(null);
   const [previewTemplate, setPreviewTemplate] = useState<string | null>(null);
@@ -58,6 +67,10 @@ export function Settings() {
     gst_number: gstNumber || "22AAAAA0000A1Z5",
     registered_address: registeredAddress || "123 Business Lane, Mumbai 400001",
     invoice_tc: invoiceTc || "Goods once sold will not be taken back or exchanged.",
+    tax_type: taxType,
+    sgst_rate: sgstRate,
+    cgst_rate: cgstRate,
+    igst_rate: igstRate,
   };
   const sampleUpiString = sampleProfile.upi_vpa
     ? `upi://pay?pa=${encodeURIComponent(sampleProfile.upi_vpa)}&pn=${encodeURIComponent(sampleProfile.business_name)}&am=${sampleInvoice.total}&cu=INR&tn=Invoice ${sampleInvoice.invoice_number}`
@@ -75,7 +88,7 @@ export function Settings() {
   };
 
   const missingProfileColumns = profile
-    ? (["registered_address", "invoice_tc", "invoice_template"] as const).filter(
+    ? (["registered_address", "invoice_tc", "invoice_template", "tax_type", "sgst_rate", "cgst_rate", "igst_rate"] as const).filter(
         (field) => !hasSchemaField(profile, field),
       )
     : [];
@@ -94,6 +107,10 @@ export function Settings() {
       setGstNumber(profile.gst_number || "");
       setInvoiceTc(profile.invoice_tc || "");
       setInvoiceTemplate(profile.invoice_template || "classic");
+      setTaxType((profile.tax_type as "sgst_cgst" | "igst") || "sgst_cgst");
+      setSgstRate(profile.sgst_rate != null ? Number(profile.sgst_rate) : 9);
+      setCgstRate(profile.cgst_rate != null ? Number(profile.cgst_rate) : 9);
+      setIgstRate(profile.igst_rate != null ? Number(profile.igst_rate) : 18);
     }
   }, [profile]);
 
@@ -114,6 +131,10 @@ export function Settings() {
           registered_address: registeredAddress,
           invoice_tc: invoiceTc,
           invoice_template: invoiceTemplate,
+          tax_type: taxType,
+          sgst_rate: sgstRate,
+          cgst_rate: cgstRate,
+          igst_rate: igstRate,
         };
 
     try {
@@ -126,7 +147,11 @@ export function Settings() {
         if (
           isMissingColumnError(error, "profiles", "registered_address") ||
           isMissingColumnError(error, "profiles", "invoice_tc") ||
-          isMissingColumnError(error, "profiles", "invoice_template")
+          isMissingColumnError(error, "profiles", "invoice_template") ||
+          isMissingColumnError(error, "profiles", "tax_type") ||
+          isMissingColumnError(error, "profiles", "sgst_rate") ||
+          isMissingColumnError(error, "profiles", "cgst_rate") ||
+          isMissingColumnError(error, "profiles", "igst_rate")
         ) {
           const fallback = await supabase
             .from("profiles")
@@ -155,13 +180,21 @@ export function Settings() {
       if (
         isMissingColumnError(err, "profiles", "registered_address") ||
         isMissingColumnError(err, "profiles", "invoice_tc") ||
-        isMissingColumnError(err, "profiles", "invoice_template")
+        isMissingColumnError(err, "profiles", "invoice_template") ||
+        isMissingColumnError(err, "profiles", "tax_type") ||
+        isMissingColumnError(err, "profiles", "sgst_rate") ||
+        isMissingColumnError(err, "profiles", "cgst_rate") ||
+        isMissingColumnError(err, "profiles", "igst_rate")
       ) {
         toast.error(
           getMissingColumnsHelp("Advanced invoice settings", "profiles", [
             "registered_address",
             "invoice_tc",
             "invoice_template",
+            "tax_type",
+            "sgst_rate",
+            "cgst_rate",
+            "igst_rate",
           ]),
         );
       } else {
@@ -179,6 +212,7 @@ export function Settings() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ type: "spring", stiffness: 120, damping: 20 }}
       >
+        <fieldset disabled={isSaving} className="space-y-6 [&:disabled]:opacity-60 [&:disabled]:pointer-events-none">
         <div className="mb-8">
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white tracking-tight">Settings</h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Configure your business profile and payment details</p>
@@ -306,6 +340,97 @@ export function Settings() {
             </CardContent>
           </Card>
 
+          {/* Tax Configuration */}
+          <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Percent className="w-4 h-4 text-[#0047FF] dark:text-[#4D7FFF]" />
+                Tax Configuration
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              <div>
+                <Label htmlFor="taxType" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">Tax Type</Label>
+                <div className="grid grid-cols-2 gap-3 mt-1.5">
+                  {TAX_TYPE_OPTIONS.map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setTaxType(opt.value as "sgst_cgst" | "igst")}
+                      disabled={!!profileSchemaError}
+                      className={`relative p-3 rounded-xl border-2 text-left transition-all duration-200 ${
+                        taxType === opt.value
+                          ? "border-[#0047FF] dark:border-[#4D7FFF] bg-[#0047FF]/[0.04] dark:bg-[#4D7FFF]/[0.06]"
+                          : "border-gray-200/60 dark:border-white/[0.06] hover:border-gray-300 dark:hover:border-white/[0.12]"
+                      } ${profileSchemaError ? "cursor-not-allowed opacity-60" : ""}`}
+                    >
+                      {taxType === opt.value && (
+                        <div className="absolute top-2 right-2 w-4 h-4 rounded-full bg-[#0047FF] dark:bg-[#4D7FFF] flex items-center justify-center">
+                          <Check className="w-2.5 h-2.5 text-white" />
+                        </div>
+                      )}
+                      <p className="text-xs font-semibold text-gray-900 dark:text-white">{opt.label}</p>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {taxType === "sgst_cgst" ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <Label htmlFor="sgstRate" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">SGST Rate (%)</Label>
+                    <Input
+                      id="sgstRate"
+                      type="number"
+                      min="0"
+                      max="50"
+                      step="0.01"
+                      value={sgstRate}
+                      onChange={(e) => setSgstRate(Number(e.target.value))}
+                      placeholder="9"
+                      className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="cgstRate" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">CGST Rate (%)</Label>
+                    <Input
+                      id="cgstRate"
+                      type="number"
+                      min="0"
+                      max="50"
+                      step="0.01"
+                      value={cgstRate}
+                      onChange={(e) => setCgstRate(Number(e.target.value))}
+                      placeholder="9"
+                      className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div>
+                  <Label htmlFor="igstRate" className="text-xs uppercase tracking-wider text-gray-500 dark:text-gray-400">IGST Rate (%)</Label>
+                  <Input
+                    id="igstRate"
+                    type="number"
+                    min="0"
+                    max="50"
+                    step="0.01"
+                    value={igstRate}
+                    onChange={(e) => setIgstRate(Number(e.target.value))}
+                    placeholder="18"
+                    className="mt-1.5 h-11 rounded-xl bg-white/70 dark:bg-white/[0.03] border-gray-200/60 dark:border-white/[0.06] backdrop-blur-sm"
+                  />
+                </div>
+              )}
+
+              <p className="text-[11px] text-gray-400 dark:text-gray-500">
+                {taxType === "sgst_cgst"
+                  ? `Combined GST: ${(sgstRate + cgstRate).toFixed(1)}% (SGST ${sgstRate}% + CGST ${cgstRate}%) — for same-state transactions`
+                  : `IGST: ${igstRate.toFixed(1)}% — for inter-state transactions`}
+              </p>
+            </CardContent>
+          </Card>
+
           {/* Invoice Template Picker */}
           <Card className="glass-card air-shadow border-0 rounded-2xl overflow-hidden">
             <CardHeader className="pb-4">
@@ -393,7 +518,7 @@ export function Settings() {
               Save Changes
             </Button>
           </motion.div>
-        </div>
+        </fieldset>
       </motion.div>
       {/* Template Preview Dialog */}
       <Dialog open={!!previewTemplate} onOpenChange={() => setPreviewTemplate(null)}>

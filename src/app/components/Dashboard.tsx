@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "./ui/card";
 import { useAuth } from "@/app/context/AuthContext";
 import { supabase } from "@/lib/supabaseClient";
 import { Link } from "react-router";
+import { LOW_STOCK_THRESHOLD, formatCurrency } from "@/lib/constants";
+import { toast } from "sonner";
 
 interface StatCard {
   label: string;
@@ -48,7 +50,7 @@ export function Dashboard() {
 
       if (inventory) {
         setTotalProducts(inventory.length);
-        setLowStockCount(inventory.filter((item) => item.stock > 0 && item.stock < 10).length);
+        setLowStockCount(inventory.filter((item) => item.stock > 0 && item.stock < LOW_STOCK_THRESHOLD).length);
       }
 
       // Fetch invoices for revenue data
@@ -106,7 +108,7 @@ export function Dashboard() {
         }
       }
     } catch (err) {
-      console.error("Dashboard fetch error:", err);
+      toast.error("Failed to load dashboard data. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -115,7 +117,7 @@ export function Dashboard() {
   const stats: StatCard[] = [
     {
       label: "Total Revenue",
-      value: `₹${totalSales.toLocaleString("en-IN")}`,
+      value: formatCurrency(totalSales),
       icon: DollarSign,
       gradient: "from-[#0047FF] to-[#002299]",
       iconBg: "bg-[#0047FF]/10 dark:bg-[#4D7FFF]/10",
@@ -298,7 +300,7 @@ export function Dashboard() {
                         tickFormatter={(v) => `₹${(v / 1000).toFixed(0)}k`}
                       />
                       <Tooltip
-                        formatter={(value: number) => [`₹${value.toLocaleString("en-IN")}`, "Revenue"]}
+                        formatter={(value: number) => [formatCurrency(value), "Revenue"]}
                         contentStyle={{
                           backgroundColor: "rgba(255,255,255,0.9)",
                           backdropFilter: "blur(8px)",
@@ -351,7 +353,7 @@ export function Dashboard() {
                         <div className="flex-1 min-w-0">
                           <h4 className="text-sm font-semibold text-gray-900 dark:text-white truncate">{product.name}</h4>
                           <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                            {product.units} units • ₹{product.revenue.toLocaleString("en-IN")}
+                            {product.units} units • {formatCurrency(product.revenue)}
                           </p>
                         </div>
                         <ArrowUpRight className="w-4 h-4 text-emerald-500" />

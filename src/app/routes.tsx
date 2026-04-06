@@ -10,8 +10,13 @@ import { AuthCallback } from "./components/AuthCallback";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { NotFound } from "./components/NotFound";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { Landing } from "./components/Landing";
 
 export const router = createBrowserRouter([
+  {
+    path: "/",
+    Component: Landing,
+  },
   {
     path: "/login",
     Component: Login,
@@ -21,7 +26,7 @@ export const router = createBrowserRouter([
     Component: AuthCallback,
   },
   {
-    path: "/",
+    path: "/app",
     element: (
       <ErrorBoundary>
         <ProtectedRoute>

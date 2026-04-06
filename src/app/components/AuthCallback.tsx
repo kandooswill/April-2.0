@@ -31,7 +31,7 @@ export function AuthCallback() {
             (_event, session) => {
               if (session) {
                 setStatus("success");
-                setTimeout(() => navigate("/"), 1500);
+          setTimeout(() => navigate("/app"), 1500);
                 subscription.unsubscribe();
               }
             }
